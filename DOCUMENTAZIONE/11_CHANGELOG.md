@@ -1,3 +1,87 @@
+## V.13.20_step 14 — DOCUMENT_LIST_DATE_SORT (Ordinario + Forfettario, sola vista)
+
+- **Elenco Documenti**: ordine cronologico per **data del documento decrescente**, poi numero decrescente (confronto naturale dei numeri) in caso di stessa data. I prefissi non influenzano più la priorità temporale.
+- Colonne ora **Tipo → Data → Numero → Cliente**; rimangono nella posizione precedente netto da incassare, scadenza, stato e azioni.
+- La data viene letta soltanto nel formato ISO utilizzato dall'app; date assenti o non valide sono poste in fondo. L'array `invoices` non viene riordinato in memoria: viene usata una copia per il rendering.
+- **Entrambi i regimi**: stessi filtri e azioni; nessun cambiamento a numerazione, date salvate, emissione, gestione XML/PDF, Fiscalità, Registro F24, Acquisti, Timesheet e Firestore.
+- Test: `node tests/invoices-list-date-sort.node.test.cjs` con prefissi differenti, pari data, date mancanti/non valide, filtri di anno e controllo non-mutazione.
+
+## V.13.20_step 13 — F24_UI_READABILITY (solo interfaccia)
+
+- In **Fiscalità → Registro F24**, i pulsanti **Modello estivo** e **Modello novembre** hanno contrasto migliorato sia in tema chiaro sia in tema scuro, testo più leggibile e sottotitoli distintivi (prima rata/saldi e seconda rata).
+- Il modello attualmente selezionato è evidenziato anche per accessibilità (`aria-pressed`); la scelta del modello continua a proporre esattamente le stesse righe.
+- Migliorata la leggibilità del messaggio informativo del solo Registro F24, senza cambiare avvisi in altre pagine. Layout adattivo per schermi stretti.
+- **Nessuna variazione** a codici, importi, tipologie, convalida, date, salvataggio, riconciliazione, `companyInfo.f24Register`, calcoli fiscali, Ordinario, Acquisti, fatture, XML, Timesheet e Firebase.
+
+## V.13.20_step 12 — ACQUISTI_FORFETTARIO_SCADENZE_RATEALI (solo Forfettario)
+
+- **Ordinario invariato**: stessa maschera acquisti, scadenze a pagamento unico, registri IVA e formule. Le nuove rate non sono visibili né modificabili in Ordinario.
+- Nel **Forfettario RF19** sono ora disponibili Fornitori, Acquisti e pagamenti dello Scadenziario. I registri IVA restano nascosti; nessun costo acquisto o IVA a credito entra nella simulazione LM/RR o nel Registro F24.
+- Import di **un XML italiano per volta**: il flusso forfettario utilizza “Applica al modulo” seguito da “Salva Acquisto”, dopo verifica del fornitore, dei dati e del piano rateale. È disabilitato il salvataggio diretto/multiplo in Forfettario; in Ordinario rimane invariato.
+- **Piano rateale opzionale** esclusivo RF19: scadenza, importo, pagata/non pagata, data effettiva del pagamento. Fattura unica con stato derivato: Da Pagare / Parzialmente pagata / Pagata; nessun doppio addebito e una riga di scadenziario per rata.
+- Scadenziario RF19: orizzonte iniziale 365 giorni (Ordinario mantiene 60 giorni), rate pagate visibili usando “Mostra pagate”, aggiornamento indipendente della singola rata.
+- Per la fattura AICA 777/AS il documento XML è di **289,99 €** ma le 6 rate concordate sommano **290,00 €**: differenza di 0,01 € tollerata esclusivamente dopo conferma esplicita, senza modifiche automatiche agli importi. Differenze maggiori vengono bloccate.
+- Compatibilità: `purchases[].installments` è una proprietà opzionale sui documenti esistenti, nessuna migrazione o nuova collezione Firestore; fornitori e acquisti esistenti non vengono modificati all'installazione.
+- Test: `node tests/forfettario-purchases-installments.node.test.cjs` e suite pregresse; prova Chromium isolata su importi AICA, salvataggio, scadenziario, una rata marcata Pagata e separazione dell'Ordinario.
+
+## V.13.20_step 11 — REGISTRO_F24_GUIDATO (solo Forfettario)
+
+- Nuova schermata **Registro F24** nella sezione Fiscalità, con preset estivo e novembre, documenti pagati o pianificati, data scadenza, data pagamento facoltativa, righe codice/causale/anno/periodo/importo.
+- Aggiunta sorgente opzionale `companyInfo.f24Register`, senza nuove collezioni Firebase né migrazione automatica; registro storico e modello fiscale rimangono separati fino alla riconciliazione esplicita.
+- **Confronta e attiva il collegamento**: preview vecchio → nuovo, conferma manuale, sostituzione (mai somma) dei campi F24 riconosciuti per anno; operazioni successive sincronizzate quando il Registro è già collegato.
+- Campi annuali gestiti dal Registro protetti nella simulazione fiscale e in fase di salvataggio; i campi non gestiti e gli altri anni restano invariati. LM35 e crediti non compilati dal Registro.
+- Inclusi test unitari su F24 reali luglio/novembre 2026, pagati/non pagati, doppio conteggio, idempotenza, modifica/rimozione e separazione per anno.
+- Modificati solo `index.html`, `js/features/navigation/navigation-module.js`, `js/ui/navigation-visibility.js`, `js/ui/tax-render.js`, nuovi `js/features/tax/f24-register.js`, `js/ui/f24-register-render.js`, nuovi test, versione/cache busting e documentazione; invariati XML, fatture, Timesheet, Ordinario, formule di calcolo e servizi Firebase.
+
+## V.13.20_step 10 — AUTO_CLIENTE_FINALE_PROGETTI (entrambi i regimi)
+
+- **Nuovo Progetto**: il Cliente finale è proposto dall'anagrafica “Fatturo a” della commessa selezionata (anche se la commessa è preselezionata dal filtro). Il campo resta sempre editabile.
+- **Cambio commessa nella modale Progetto**: aggiorna il Cliente finale solo se vuoto o coincidente con il precedente cliente fatturato; non sovrascrive un cliente finale differente scelto manualmente.
+- **Modifica progetto esistente**: non propone nulla all'apertura e non altera progetti storici; proposta soltanto dopo un cambio effettivo di commessa. Nessun aggiornamento massivo o retroattivo.
+- Nel caso di commesse senza cliente fatturato valido, non viene proposta un'anagrafica inesistente.
+- Modificati solo `js/features/commesse/projects-module.js`, help inline nella modale Progetto di `index.html`, test, versione/cache busting e documentazione; nessuna modifica a commesse CRUD, fatture, XML, dashboard, timesheet, fiscalità, Firebase/Firestore o modello dati.
+- Test automatici Node con helper puro e simulazione eventi della modale (`tests/projects-client-final-default.node.test.cjs`).
+
+## V.13.20_step 09 — DASHBOARD_CLIENTE_FINALE (entrambi i regimi)
+
+- Dashboard: nuovo filtro **Cliente finale** (Tutti, anagrafiche assegnate ai progetti, **Senza cliente finale**) combinabile con Annuale/Mensile, Anno e Mese.
+- KPI aggiuntivo **Ore da fatturare**; calcolo diretto dei worklog fatturabili senza `invoiceId`. I KPI per cliente visualizzano le ore cliente finale (`minutesFinal`) e le confrontano con le ore commessa.
+- Nuova tabella **Riepilogo ore per Cliente finale** con ore totali, fatturabili, fatturate, da fatturare e numero worklog; dettaglio mensile/giornaliero esteso con le ore fatturate e da fatturare.
+- Cliente finale letto esclusivamente da `projects.endCustomerId`; nessuna attribuzione implicita tramite `commesse.billToCustomerId`. Avviso per i worklog senza cliente finale.
+- Nuovo helper puro `js/features/dashboard/dashboard-metrics.js` e 11 test automatizzati Node; nessuna modifica a salvataggi, Worklog, Fatture, XML, Fiscalità, Firestore o regime Ordinario.
+- Aggiornati `index.html` (versione e cache busting), README, manuale utente, dashboard, changelog, workflow tecnico, mappe di moduli e selettori e documentazione in-app `docs-content.js`.
+
+## V.13.20_step 08 — FIX_FISCAL_EMPTY_VALUES_AND_F24_HELP (solo Forfettario)
+
+**A. Correzione campi dichiarativi annuali**
+- Distinti i tre stati dei campi numerici fiscali: **vuoto** (`null`, non compilato), **0 esplicito** e **importo valorizzato**. Un LM35 vuoto non viene più salvato automaticamente come zero e continua a utilizzare il comportamento teorico del calcolo FAC.
+- Visualizzazione coerente dopo salvataggio: lo zero esplicito resta `0`, il campo non compilato resta vuoto. Nessuna riscrittura automatica dei vecchi valori, anche se erano zero.
+- Campi annuali vuoti con `null` non riattivano per errore valori legacy per lo stesso anno. Confermata la separazione fra anno redditi e acconti anno successivo.
+- Validazione preventiva di tutti gli importi della maschera (punto, virgola italiana, separatore migliaia): un valore malformato blocca il salvataggio, senza scritture parziali.
+
+**B. Guida contestuale**
+- Nuovo pulsante **Guida passo passo F24** accanto all'Help rapido F24: apre la modale Bootstrap `#fiscalF24GuideModal` ampia e scorrevole, senza cambiare pagina né sovrascrivere i dati del modulo.
+- Esempio luglio/novembre 2026 (1790, 1791, 1792, PXX) e riporto assistito fra anni, con avvertenze sui 3.267,75 € non verificati e sulla differenza tra F24 predisposto e pagato.
+- Nuovo documento `DOCUMENTAZIONE/13_GUIDA_F24_PASSO_PASSO.md`, aggiornati indice, guida F24, manuale utente, README, workflow tecnico, mappe moduli/eventi e `docs-content.js`.
+- Aggiornati versione applicazione a V.13.20_step 08 e cache-busting asset `13.20-step08`.
+- Non modificati: fatture, XML/mapper FatturaPA, Timesheet, altri moduli, regole fiscali Ordinario, formule di simulazione e struttura di Firestore.
+
+## V.13.20_step 07 — FIX_XML_RF19_NORMATIVE_LENGTH (solo Forfettario)
+- Corretto il `RiferimentoNormativo` nelle fatture e note di credito **RF19** con data dal **01/01/2027**: la dicitura lunga dello step 06 (oltre 100 caratteri) è stata sostituita con **«Operazione senza IVA ex art. 234, c. 1, lett. a), D.Lgs. 117/2026»** (65 caratteri).
+- Il limite FatturaPA del campo è **1–100 caratteri**: aggiunto test specifico che controlla presenza e lunghezza del valore XML; conservato il test sul testo storico dei documenti fino al 2026.
+- Nessuna modifica a regime Ordinario, calcoli, IVA, rivalsa e scorporo, ritenute, `TaxRegimePolicy`, causali, Firestore, Timesheet, UI o struttura dell'XML.
+- Aggiornati versione app, versione asset per evitare cache, README, changelog, manuale, workflow tecnico, mappe e documentazione in-app.
+- La correzione riguarda un vincolo formale di lunghezza: non sostituisce la validazione ufficiale SdI/XSD e non garantisce l'assenza di altri errori nella fattura.
+
+## V.13.20_step 06 — FatturaPA 2027: dicitura normativa RF19 (solo Forfettario)
+- Adeguata **esclusivamente** la dicitura automatica del regime **Forfettario RF19** nell’XML FatturaPA, selezionata in base alla **data del documento** (non alla data di esportazione): fino al **31/12/2026** resta il richiamo alla L. 190/2014; dal **01/01/2027** si richiama l’**art. 234, comma 1, lett. a), D.Lgs. 117/2026**, nel contesto degli artt. 232-243.
+- La dicitura viene inserita nel solo `RiferimentoNormativo` di `DatiRiepilogo`, come già faceva lo step 05; **nessuna nuova `Causale`** viene attivata e l’ordine dei tag XML rimane invariato.
+- Invariati **RF19**, natura **N2.2**, **TD01/TD04**, importi, rivalsa INPS, scorporo, ritenute, calcoli, fatture salvate, stampa, Timesheet, Firebase/Firestore e regime **Ordinario**.
+- Nessun supporto RF21 introdotto; nessuna modifica ai codici Natura/TipoDocumento o alle policy.
+- Aggiunti test di regressione su fattura forfettaria 2026/2027, nota di credito 2027 e XML ordinario 2027; aggiornati versione e documentazione.
+- La specifica tecnica FatturaPA **1.10** sarà utilizzabile dall’**11/01/2027**: questo step aggiorna il solo testo normativo RF19 e **non** sostituisce una validazione ufficiale SdI/XSD prima della trasmissione.
+- Controllo delle suite esistenti: **73 PASS / 7 FAIL** nello step 06, contro **69 PASS / 7 FAIL** nello step 05. I 7 FAIL erano **già presenti** nella base (IBAN/banca, causali/documenti collegati XML e un test con helper mancante), non sono stati corretti per non estendere il perimetro dello step.
+
 ## V.13.20_step 05 — Scorporo rivalsa e netto da incassare
 - Corretto il rilevamento delle opzioni cliente per lo scorporo Rivalsa INPS nelle righe fattura manuali; lo scorporo resta applicato anche modificando quantità o prezzo.
 - Allineate le righe manuali al comportamento delle righe importate dal Timesheet, mantenendo i prezzi lordi marcati per il calcolo inverso della rivalsa.

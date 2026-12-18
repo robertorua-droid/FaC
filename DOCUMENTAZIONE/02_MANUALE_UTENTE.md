@@ -170,7 +170,7 @@ In **Forfettario**, l’IVA proposta dal servizio non prevale sul comportamento 
 ### 2.3.3 Fornitori
 Menu: **Anagrafiche → Fornitori**
 
-Disponibile solo in **Ordinario**.
+Disponibile in **Ordinario** e **Forfettario** (dal V.13.20_step 12). Nel Forfettario serve esclusivamente a censire i fornitori di spese professionali italiane: non attiva registri o detrazioni IVA.
 
 Serve per:
 - acquisti manuali
@@ -231,6 +231,8 @@ Menu: **Fatture di Vendita → Elenco Documenti**
 
 Da qui puoi:
 - filtrare per anno
+- consultare i documenti **dalla data più recente alla più vecchia**, anche con prefissi diversi; a parità di data prevale il numero. I documenti privi di data valida compaiono in fondo
+- leggere le colonne **Tipo, Data, Numero, Cliente, Netto da incassare, Scadenza, Stato, Azioni** (valido in Ordinario e Forfettario)
 - aprire il dettaglio
 - modificare
 - eliminare
@@ -270,6 +272,25 @@ Regole operative:
 - il PDF finale è un unico file prodotto dal browser, non una raccolta ZIP e non una serie di download separati;
 - la funzione non modifica stato documento, dati salvati, Timesheet, XML o calcoli fiscali.
 
+### Riferimento normativo XML RF19 dal 2027 (V.13.20_step 06)
+
+Per il solo regime **Forfettario (RF19)**, quando generi l'XML di una fattura o nota di credito, il riferimento normativo automatico è scelto in base alla **data del documento**:
+
+- **Documenti fino al 31/12/2026**: resta la dicitura storica dell'art. 1, commi 54–89, L. 190/2014, anche se esporti oggi un documento passato.
+- **Documenti dal 01/01/2027**: viene utilizzata la dicitura con **art. 234, comma 1, lett. a), D.Lgs. 117/2026**, relativa alla mancata rivalsa IVA, nel quadro del regime forfetario degli artt. 232–243.
+
+La dicitura viene riportata nel campo XML `RiferimentoNormativo` del riepilogo IVA. Questo step **non aggiunge né modifica** tag `Causale`. Rimangono **RF19**, **N2.2**, **TD01** per fattura e **TD04** per nota di credito. Non cambiano prezzi, rivalsa, netto da incassare o stato dei documenti.
+
+La data da controllare è quella della fattura o nota di credito, **non** la data in cui scarichi l'XML. Il regime **Ordinario** non è modificato. Le specifiche tecniche 1.10 sono utilizzabili dall'**11 gennaio 2027**: prima dell'invio effettivo è comunque consigliabile verificare l'XML con gli strumenti SdI/consulente.
+
+### Correzione campo XML RiferimentoNormativo dal 2027 (V.13.20_step 07)
+
+Il campo FatturaPA `RiferimentoNormativo` accetta **da 1 a 100 caratteri**. Per i documenti **RF19** con data dal **01/01/2027**, FAC scrive la versione abbreviata:
+
+> Operazione senza IVA ex art. 234, c. 1, lett. a), D.Lgs. 117/2026
+
+La dicitura è di **65 caratteri** e mantiene il richiamo alla non applicazione dell'IVA per il Forfettario. Non devi inserire manualmente questo testo: compare nell'XML esportato. Le fatture e note di credito datate fino al 2026 mantengono la vecchia dicitura; il regime **Ordinario** è invariato. Prima dell'invio, controlla comunque il file con i sistemi di validazione SdI e il consulente.
+
 ### 2.4.7 Dettaglio documento
 Nel dettaglio fattura trovi:
 - riepilogo cliente
@@ -293,7 +314,7 @@ Il menu **XML** contiene:
 ## 2.5 Fatture di acquisto
 Menu: **Fatture di Acquisto**
 
-Disponibile solo in **Ordinario**.
+Disponibile anche nel **Forfettario** dal V.13.20_step 12, solo come archivio di fatture italiane e scadenze. Il regime Ordinario conserva il funzionamento precedente, inclusi i registri IVA. Per la procedura specifica Forfettario consulta [Guida 15](./15_ACQUISTI_FORFETTARIO_RATE.md).
 
 ### 2.5.1 Nuovo acquisto
 Compila:
@@ -339,8 +360,12 @@ Puoi vedere:
 - scadenze IVA
 
 ### In Forfettario
-Restano soprattutto:
-- incassi delle fatture
+- incassi delle fatture;
+- pagamenti di acquisti professionali italiani;
+- singole rate, se per l'acquisto è stato registrato un piano rateale;
+- nessuna scadenza IVA ordinaria.
+
+Lo stato *Parzialmente pagata* deriva dalle singole rate pagate. L'intervallo predefinito è di circa un anno, modificabile.
 
 Lo scadenziario è utile per simulare il comportamento operativo di un piccolo studio professionale.
 
@@ -431,6 +456,18 @@ Esempio:
 Così puoi distinguere:
 - chi riceve la fattura
 - per chi è stata effettivamente svolta l’attività
+
+### Novità V.13.20_step 10 — Proposta automatica Cliente finale
+
+Per ridurre gli errori quando **Fatturo a** e **Cliente finale** coincidono:
+
+1. In **Commesse**, assicurati che la commessa abbia il corretto cliente **Fatturo a**.
+2. Apri **Progetti → Nuovo Progetto** e scegli la commessa: il campo **Cliente finale** viene proposto con lo stesso cliente.
+3. Se lavori per un destinatario diverso, selezionalo manualmente nel campo **Cliente finale**: il programma **non lo sovrascrive** quando cambi commessa.
+4. Se cambi commessa quando il Cliente finale è ancora vuoto o corrispondeva al precedente “Fatturo a”, il programma propone il nuovo cliente della nuova commessa.
+5. Controlla i valori e premi **Salva**: la proposta non effettua alcun salvataggio automatico.
+
+**Progetti esistenti**: aprire **Modifica Progetto** non popola né corregge automaticamente il campo, anche se vuoto. Il suggerimento si attiva soltanto cambiando commessa nella modale. Non sono modificati Timesheet, fatture o dati salvati senza una tua azione.
 
 ### Servizio e tariffa del progetto
 Se associ un servizio al progetto, il sistema può proporre in automatico:
@@ -538,6 +575,16 @@ Usale per confrontare:
 - attività svolta
 - documenti emessi
 - sostenibilità del carico di lavoro
+
+### V.13.20_step 09 — Filtro Dashboard per Cliente finale
+
+Nella **Dashboard** sono presenti i filtri **Periodo**, **Anno**, **Mese** (solo nella vista mensile) e **Cliente finale**. Scegli un cliente per verificare ore totali, fatturabili, **già fatturate** e **ancora da fatturare**. Le ore da fatturare sono quelle dei worklog fatturabili senza collegamento fattura (`invoiceId` assente): non devi eseguire calcoli a mano.
+
+Quando il filtro è **Tutti i clienti finali**, il dato principale delle quattro schede è espresso in ore della **commessa** e il dato **CF** compare sotto. Quando scegli un cliente, i dati principali si riferiscono alle **ore cliente finale** (`minutesFinal`, oppure `minutes` se non valorizzate), mentre il valore della commessa è mostrato sotto.
+
+È disponibile la tabella **Riepilogo ore per Cliente finale**, con un gruppo separato **Senza cliente finale**. Se molti worklog compaiono in quel gruppo, vai in **Progetti**, modifica i progetti pertinenti e compila il campo **Cliente finale**. Non basta aver impostato **Fatturo a** nella commessa: può essere un cliente differente. Cambiare l'associazione cliente finale sul progetto aggiorna il riepilogo in lettura senza modificare le fatture.
+
+Le tabelle mensile/giornaliera e Top Progetti/Commesse rispettano il filtro. Per istruzioni complete vedi `DOCUMENTAZIONE/10_DASHBOARD.md`.
 
 ---
 
@@ -659,3 +706,23 @@ Le commesse possono avere un campo opzionale **Ore previste**. La tabella calcol
 ### Stampa delle fatture in bozza
 
 Se una fattura è salvata con stato **Bozza**, la stampa dal dettaglio documento mostra una filigrana **BOZZA**. La filigrana serve a distinguere chiaramente le stampe non definitive e non modifica XML, importi, stato documento o dati salvati.
+
+
+### V.13.20_step 08 — Compilazione annuale F24 con guida integrata
+
+In **Fiscalità → Simulazione Fiscale (Quadro LM + Quadro RR/PXX)**, accanto a **Help rapido F24**, è disponibile il pulsante **Guida passo passo F24**. Apre una finestra Bootstrap ampia e scorrevole senza uscire dalla schermata e illustra l'inserimento dei dati estivi e di novembre; i dettagli sono anche in [13_GUIDA_F24_PASSO_PASSO.md](./13_GUIDA_F24_PASSO_PASSO.md).
+
+I campi annuali ora distinguono **vuoto** (dato sconosciuto), **zero scritto esplicitamente** (valore dichiarato nullo) e **importo**. Per LM35, il vuoto mantiene la deduzione teorica stimata; l'eventuale zero già salvato nelle versioni precedenti non viene reinterpretato o cambiato automaticamente. Modifica i valori solo dopo aver verificato i documenti del commercialista.
+
+
+### V.13.20_step 11 — Come registrare gli F24 senza confondere gli anni
+1. Esportare un backup JSON prima del primo utilizzo.
+2. In **Fiscalità → Registro F24**, scegliere **Modello estivo** oppure **Modello novembre**, leggere la scadenza e copiare codice tributo/causale, tipologia, anno, periodo e importo **a debito** da ciascuna riga F24.
+3. Se il modello è effettivamente pagato, selezionare *Pagato* (la data di pagamento è facoltativa); altrimenti *Da pagare*. Premere **Registra F24**.
+4. Registrare anche le altre rate già pagate. Poi usare **Confronta e attiva il collegamento**: controllare importo manuale e importo del Registro e confermare solo quando il Registro è completo.
+5. Da quel momento la simulazione fiscale utilizza i valori del Registro nei campi gestiti, senza sommarli ai precedenti; per correggere un F24 tornare al Registro.
+6. **LM35 e crediti/compensazioni** richiedono verifica con commercialista e restano separati. Guida completa in [14_REGISTRO_F24_GUIDATO.md](./14_REGISTRO_F24_GUIDATO.md).
+
+### V.13.20_step 13 — Pulsanti Registro F24 più leggibili
+
+Nella schermata **Fiscalità → Registro F24**, i due pulsanti di precompilazione sono ora più evidenti. **Modello estivo** propone 1ª rata e saldo; **Modello novembre** propone 2ª rata. Il modello scelto viene evidenziato, ma non viene salvato nessun importo finché non premi **Registra F24**. La riconciliazione con Fiscalità rimane separata e invariata.

@@ -104,6 +104,66 @@
     H.assertEqual(riepilogo.indexOf('<RiferimentoNormativo>') > riepilogo.indexOf('<Imposta>'), true, 'RiferimentoNormativo deve seguire Imposta in DatiRiepilogo');
   });
 
+  H.test('RF19: fattura 31/12/2026 conserva il RiferimentoNormativo storico', function () {
+    const ctx = buildContext({
+      invoice: { date: '2026-12-31' },
+      company: { codiceRegimeFiscale: 'RF19' },
+      calc: { isForfettario: true, vatMap: new Map([['n22', { aliquota: 0, natura: 'N2.2', imponibile: 200, imposta: 0 }]]) }
+    });
+    const xml = M.buildInvoiceXmlPayload(ctx).xml;
+    H.assertIncludes(xml, 'commi 54-89, L. 190/2014');
+    H.assertEqual(xml.includes('D.Lgs. 117/2026'), false, 'Il documento 2026 non deve riportare la normativa 2027');
+    H.assertIncludes(xml, '<RiferimentoNormativo>Operazione in franchigia da IVA ai sensi dell&apos;art. 1, commi 54-89, L. 190/2014</RiferimentoNormativo>');
+    const normMatch = xml.match(/<RiferimentoNormativo>([^<]*)<\/RiferimentoNormativo>/);
+    H.assertTrue(!!normMatch, 'Il riferimento normativo 2026 deve essere presente');
+    // &apos; è una entità XML e va decodificata prima del conteggio caratteri.
+    H.assertTrue(normMatch[1].replace(/&apos;/g, "'").length <= 100, 'Il riferimento normativo storico deve rispettare il limite XSD');
+
+  });
+
+  H.test('RF19: dal 01/01/2027 adotta l’art. 234 D.Lgs. 117/2026 senza modificare Natura e RF', function () {
+    const ctx = buildContext({
+      invoice: { date: '2027-01-01', lines: [{ productName: 'Consulenza', qty: 1, price: 200, subtotal: 200, iva: 0 }] },
+      company: { codiceRegimeFiscale: 'RF19' },
+      calc: { totDoc: 200, nettoDaPagare: 200, isForfettario: true, vatMap: new Map([['n22', { aliquota: 0, natura: 'N2.2', imponibile: 200, imposta: 0 }]]) }
+    });
+    const xml = M.buildInvoiceXmlPayload(ctx).xml;
+    H.assertIncludes(xml, '<RegimeFiscale>RF19</RegimeFiscale>');
+    H.assertIncludes(xml, '<Natura>N2.2</Natura>');
+    H.assertIncludes(xml, '<RiferimentoNormativo>Operazione senza IVA ex art. 234, c. 1, lett. a), D.Lgs. 117/2026</RiferimentoNormativo>');
+    const normMatch = xml.match(/<RiferimentoNormativo>([^<]*)<\/RiferimentoNormativo>/);
+    H.assertTrue(!!normMatch, 'Il riferimento normativo deve essere presente');
+    H.assertTrue(normMatch[1].length >= 1 && normMatch[1].length <= 100, 'RiferimentoNormativo deve avere lunghezza 1-100 caratteri (XSD FatturaPA)');
+    H.assertEqual(normMatch[1].length, 65, 'La nuova dicitura deve avere 65 caratteri');
+    H.assertEqual(xml.includes('L. 190/2014'), false, 'Il documento 2027 non deve usare la vecchia dicitura');
+    H.assertEqual(xml.includes('<Causale>'), false, 'Lo step 06 non deve attivare nuove causali');
+    const riepilogo = xml.slice(xml.indexOf('<DatiRiepilogo>'), xml.indexOf('</DatiRiepilogo>'));
+    H.assertTrue(riepilogo.indexOf('<RiferimentoNormativo>') > riepilogo.indexOf('<Imposta>'), 'Ordine XSD in DatiRiepilogo');
+  });
+
+  H.test('RF19: la nuova dicitura vale anche per una nota di credito 2027', function () {
+    const ctx = buildContext({
+      invoice: { date: '2027-02-10', type: 'Nota di Credito', linkedInvoice: 'FATT-2027-01' },
+      company: { codiceRegimeFiscale: 'RF19' },
+      calc: { isForfettario: true, vatMap: new Map([['n22', { aliquota: 0, natura: 'N2.2', imponibile: 200, imposta: 0 }]]) }
+    });
+    const xml = M.buildInvoiceXmlPayload(ctx).xml;
+    H.assertIncludes(xml, '<TipoDocumento>TD04</TipoDocumento>');
+    H.assertIncludes(xml, '<Natura>N2.2</Natura>');
+    H.assertIncludes(xml, 'art. 234, c. 1, lett. a), D.Lgs. 117/2026');
+    const normMatch = xml.match(/<RiferimentoNormativo>([^<]*)<\/RiferimentoNormativo>/);
+    H.assertTrue(!!normMatch && normMatch[1].length <= 100, 'Anche la nota di credito 2027 deve rispettare il limite 100');
+  });
+
+  H.test('Regime Ordinario: fattura 2027 resta senza diciture automatiche forfettarie', function () {
+    const ctx = buildContext({ invoice: { date: '2027-03-10' } });
+    const xml = M.buildInvoiceXmlPayload(ctx).xml;
+    H.assertIncludes(xml, '<RegimeFiscale>RF01</RegimeFiscale>');
+    H.assertIncludes(xml, '<AliquotaIVA>22.00</AliquotaIVA>');
+    H.assertEqual(xml.includes('D.Lgs. 117/2026'), false, 'Non aggiungere riferimenti forfettari all’Ordinario');
+    H.assertEqual(xml.includes('L. 190/2014'), false, 'Non aggiungere riferimenti forfettari all’Ordinario');
+  });
+
   H.test('nota di credito usa TD04 e rende negativi totale documento, pagamento e quantità', function () {
     const ctx = buildContext({
       invoice: {

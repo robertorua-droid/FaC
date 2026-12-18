@@ -1,57 +1,59 @@
-# Dashboard (Annuale / Mensile)
+# Dashboard — V.13.20_step 09 (Annuale / Mensile / Cliente finale)
 
-La **Dashboard** è una pagina di riepilogo pensata per dare, a colpo d’occhio, lo stato dell’attività in un periodo selezionato.
+La **Dashboard** riepiloga i worklog per periodo, commessa e **cliente finale**. Non modifica fatture, ore registrate o dati Firestore.
 
-## A cosa serve
-- Visualizzare **Ore timesheet totali** e **Ore fatturabili** (prioritarie in un contesto didattico).
-- Identificare rapidamente i **progetti** e le **commesse** più rilevanti per ore.
-- Vedere un dettaglio **mensile** (in modalità annuale) o **giornaliero** (in modalità mensile).
+## Filtri
 
-## Dove si trova
-Menu laterale: **Dashboard**.
+1. Apri **Dashboard** dal menu.
+2. Scegli **Periodo**: Annuale (dettaglio per mese) o Mensile (dettaglio per giorno).
+3. Seleziona **Anno** e, se necessario, **Mese**.
+4. In **Cliente finale**, scegli **Tutti i clienti finali**, il cliente desiderato oppure **Senza cliente finale**.
+5. I valori sono ricalcolati al cambio del filtro; **Aggiorna** forza un nuovo calcolo.
 
-## Periodo
-In alto trovi i controlli:
-- **Periodo**: `Annuale` oppure `Mensile`.
-- **Anno**: selezionabile in base agli anni presenti nei dati (fatture, acquisti, worklog) + anno corrente.
-- **Mese**: visibile solo in modalità `Mensile`.
-- **Aggiorna**: forza il ricalcolo e l’aggiornamento della pagina.
+La lista include i clienti finali effettivamente assegnati ai **Progetti**. La scelta non dipende dal cliente di fatturazione della commessa.
 
-## KPI (card)
-Le card KPI mostrano:
-- **Ore totali**: somma di tutti i worklog nel periodo.
-- **Ore fatturabili**: somma dei worklog con flag `Fatturabile` attivo.
-- **Ore già fatturate**: worklog collegati a una fattura (`invoiceId` presente).
-- **Ore Cliente Finale (CF)**: somma delle ore valorizzate per il cliente finale (`FinalHours`).
-- **N. worklog**: numero di righe timesheet nel periodo.
+## Che cosa significano i KPI
 
-> Nota: nel progetto il “Timesheet” è derivato dai **worklog**. Quindi, per ripristinare/analizzare le ore, è sufficiente che i worklog siano presenti.
+- **Ore timesheet totali**: tutte le ore dei worklog nel periodo.
+- **Ore fatturabili**: worklog con `billable !== false`.
+- **Ore già fatturate**: worklog con `invoiceId` valorizzato (collegamento a una fattura, indipendentemente dallo stato incasso).
+- **Ore da fatturare**: worklog **fatturabili e privi di `invoiceId`**; non è una stima derivata da documenti o importi monetari.
+- **Ore commessa**: `minutes` / 60.
+- **Ore CF (Cliente finale)**: `minutesFinal` / 60; se non compilato usa `minutes`. Lo zero esplicito di `minutesFinal` resta zero.
 
-## Tabelle sotto ai KPI
-### 1) Dettaglio periodo (Timesheet)
-- In **Annuale**: tabella per **mese** con ore totali, ore fatturabili e percentuale.
-- In **Mensile**: tabella per **giorno** con ore totali, ore fatturabili e percentuale.
+Con **Tutti i clienti finali** i KPI principali continuano a mostrare le **ore commessa**, con il confronto delle ore CF sotto al valore.
+Con un **cliente specifico** o **Senza cliente finale**, i KPI principali mostrano le **ore CF** del gruppo selezionato, con il confronto delle ore commessa sotto al valore.
 
-### 2) Top Progetti (ore fatturabili)
-Mostra i 10 progetti con più ore fatturabili nel periodo:
-- Progetto
-- Commessa
-- Ore totali
-- Ore fatturabili
-- **Ore CF** (Cliente Finale)
-- % fatturabili
+Le ore già fatturate possono includere un worklog non fatturabile con `invoiceId`, perciò «da fatturare» è calcolato direttamente, anziché sottrarre indiscriminatamente «già fatturate» dalle «fatturabili».
 
-### 3) Top Commesse (ore fatturabili)
-Mostra le 10 commesse con più ore fatturabili nel periodo:
-- Commessa
-- End Customer
-- Fatturo a
-- Ore totali
-- Ore fatturabili
-- % fatturabili
+## Riepilogo ore per Cliente finale
 
-## Regole e definizioni
-- **Ore totali** = somma di `minutes` / 60.
-- **Ore fatturabili** = somma di `minutes` dei worklog con `billable !== false`.
-- **Ore già fatturate** = somma di `minutes` dei worklog che hanno `invoiceId` valorizzato.
+La nuova tabella comprende per ciascun cliente:
 
+| Colonna | Significato |
+|---|---|
+| Cliente finale | Nome dell'anagrafica assegnata al progetto |
+| Ore totali CF | Tutti i minuti CF dei worklog |
+| Fatturabili CF | Solo worklog fatturabili |
+| Fatturate CF | Worklog con `invoiceId` |
+| Da fatturare CF | Worklog fatturabili senza `invoiceId` |
+| Worklog | Numero registrazioni |
+
+Il **Totale filtro** corrisponde al filtro Cliente finale selezionato. Il dettaglio mensile/giornaliero, i Top Progetti e i Top Commesse rispettano lo stesso filtro.
+
+## Caso particolare: «Senza cliente finale»
+
+Il campo **Cliente finale** è in **Progetti → Modifica Progetto** (proprietà `endCustomerId`). Un worklog senza progetto, con progetto senza cliente finale oppure con un riferimento a un cliente eliminato viene conteggiato nel gruppo **Senza cliente finale**. La Dashboard mostra un avviso con il numero di worklog non assegnati.
+
+**Non si attribuisce automaticamente il worklog al cliente «Fatturo a» della commessa**: i due clienti possono essere differenti. Per rendere utile il filtro, completa prima il Cliente finale dei progetti pertinenti; non serve modificare i worklog esistenti.
+
+## Dettaglio periodo e Top
+
+- **Annuale**: per mese, ore totali, fatturabili, già fatturate, da fatturare e percentuale fatturabile.
+- **Mensile**: stesse colonne, per giorno.
+- **Top Progetti / Top Commesse**: mostrano al massimo 10 righe nel periodo e cliente selezionati.
+- Le ore appartengono al **periodo del worklog**, non alla data della fattura collegata.
+
+## Limiti e prudenza
+
+Questo riepilogo è gestionale: «fatturato» significa **worklog collegato a fattura**, non controllo contabile dello SdI, né incasso, né confronto delle righe XML. Non sono alterati i collegamenti worklog/fatture e non vengono scritti dati su Firestore.

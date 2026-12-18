@@ -1,5 +1,5 @@
 // js/features/dashboard/dashboard-module.js
-// Dashboard KPI (Annuale/Mensile) - modulo separato
+// Dashboard KPI (Annuale/Mensile + Cliente finale) - modulo separato
 
 (function () {
   window.AppModules = window.AppModules || {};
@@ -27,7 +27,7 @@
       if (typeof renderDashboardPage === 'function') renderDashboardPage();
     });
 
-    $('#dash-year, #dash-month').on('change', function () {
+    $('#dash-year, #dash-month, #dash-end-customer').on('change', function () {
       if (typeof renderDashboardPage === 'function') renderDashboardPage();
     });
 

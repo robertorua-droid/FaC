@@ -39,3 +39,11 @@ Usa l’import per far vedere:
 - come sono strutturati header/body FatturaPA
 - come si trasformano dati “strutturati” (XML) in un modello “gestionale” (testata + righe)
 - perché la presenza di un’anagrafica fornitori coerente è utile (matching P.IVA/CF)
+
+## Percorso Forfettario (V.13.20_step 12)
+
+Nel regime RF19 si importa **un XML italiano alla volta**. È consentito solo **Applica al modulo** e poi **Salva Acquisto**, così puoi inserire un eventuale piano rateale prima della memorizzazione definitiva. La modalità multipla/salvataggio diretto resta per l'Ordinario.
+
+Sono previsti controlli su paese del fornitore, tipo documento ordinario TD01/TD04 e natura N6; non utilizzare questa procedura con reverse charge o acquisti esteri. Per maggiori dettagli, incluse le sei rate AICA, vedi [Guida Acquisti Forfettario](./15_ACQUISTI_FORFETTARIO_RATE.md).
+
+L'IVA del fornitore viene mostrata come parte del totale **da pagare**, senza alimentare i registri IVA né le simulazioni LM/RR. Non usare il file XML come prova automatica dell'avvenuto pagamento: le scadenze sono gestite nel piano impostato dall'utente.

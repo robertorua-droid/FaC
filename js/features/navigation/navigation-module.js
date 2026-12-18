@@ -85,6 +85,11 @@
         if (typeof renderOrdinarioSimPage === 'function') renderOrdinarioSimPage();
       }
 
+      if (target === 'registro-f24') {
+        if (!regimeCapabilities.canUseLmSimulation) { alert('Registro F24 disponibile solo per il regime Forfettario.'); return; }
+        if (window.F24RegisterUI && typeof window.F24RegisterUI.render === 'function') window.F24RegisterUI.render();
+      }
+
       if (target === 'simulazione-lm') {
         if (!regimeCapabilities.canUseLmSimulation) { alert('La Simulazione Quadro LM è disponibile solo per il regime Forfettario.'); return; }
         if (typeof refreshLMYearFilter === 'function') refreshLMYearFilter();
@@ -104,17 +109,17 @@
       }
 
       if (target === 'anagrafica-fornitori') {
-        if (!regimeCapabilities.canManageSuppliers) { alert('In regime Forfettario la sezione Fornitori non è utilizzata.'); return; }
+        if (!regimeCapabilities.canManageSuppliers) { alert('La sezione Fornitori non è disponibile con il regime fiscale corrente.'); return; }
         if (typeof renderSuppliersTable === 'function') renderSuppliersTable();
       }
 
       if (target === 'nuovo-acquisto') {
-        if (!regimeCapabilities.canManagePurchases) { alert('In regime Forfettario la gestione Acquisti è disabilitata.'); return; }
+        if (!regimeCapabilities.canManagePurchases) { alert('La gestione Acquisti non è disponibile con il regime fiscale corrente.'); return; }
         if (typeof preparePurchaseForm === 'function') preparePurchaseForm();
       }
 
       if (target === 'elenco-acquisti') {
-        if (!regimeCapabilities.canManagePurchases) { alert('In regime Forfettario la gestione Acquisti è disabilitata.'); return; }
+        if (!regimeCapabilities.canManagePurchases) { alert('La gestione Acquisti non è disponibile con il regime fiscale corrente.'); return; }
         if (typeof refreshPurchaseYearFilter === 'function') refreshPurchaseYearFilter();
         if (typeof renderPurchasesTable === 'function') renderPurchasesTable();
       }

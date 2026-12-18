@@ -1102,3 +1102,116 @@ html[data-theme="dark"] .google-calendar-card .card-footer {
         z-index: 1;
     }
 }
+
+
+/* V.13.20_step 13 - Registro F24: leggibilità dei modelli guidati.
+   Regole circoscritte alla sola pagina: nessun impatto su Ordinario o altre sezioni. */
+#f24-register-page .f24-preset-strip {
+    padding: 1rem;
+    border: 1px solid #c9d8e9;
+    border-radius: .65rem;
+    background: #f0f6fc;
+    color: #233750;
+}
+#f24-register-page .f24-preset-label {
+    font-weight: 700;
+    font-size: .96rem;
+    margin-bottom: .65rem;
+    color: inherit;
+}
+#f24-register-page .f24-preset-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .75rem;
+    max-width: 38rem;
+}
+#f24-register-page .f24-preset {
+    flex: 1 1 13rem;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: .2rem;
+    min-height: 4.1rem;
+    padding: .7rem .95rem;
+    border: 2px solid #6384a8;
+    border-radius: .55rem;
+    background-color: #ffffff;
+    color: #174168;
+    text-align: left;
+    cursor: pointer;
+    line-height: 1.3;
+}
+#f24-register-page .f24-preset-name {
+    font-weight: 700;
+    font-size: 1rem;
+    color: inherit;
+}
+#f24-register-page .f24-preset-description {
+    font-weight: 500;
+    font-size: .84rem;
+    color: inherit;
+}
+#f24-register-page .f24-preset-help {
+    margin-top: .65rem;
+    font-size: .88rem;
+    line-height: 1.4;
+    color: #344b64;
+}
+#f24-register-page .f24-preset:hover {
+    background-color: #e2effd;
+    border-color: #1268b5;
+}
+#f24-register-page .f24-preset.is-selected {
+    background-color: #155eab;
+    border-color: #155eab;
+    color: #ffffff;
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.25);
+}
+#f24-register-page .f24-preset.is-selected:hover {
+    background-color: #104c89;
+    border-color: #104c89;
+}
+#f24-register-page .f24-preset:focus-visible {
+    outline: 3px solid #f3b92b;
+    outline-offset: 3px;
+}
+/* Avviso F24: evita testo chiaro sul fondo azzurro nel tema scuro. */
+#f24-register-page .alert-info {
+    background-color: #e9f4ff;
+    color: #143b5b;
+    border-color: #a4cae5;
+}
+html[data-theme="dark"] #f24-register-page .f24-preset-strip {
+    background-color: #243d55;
+    border-color: #7898b8;
+    color: #f4f8fc;
+}
+html[data-theme="dark"] #f24-register-page .f24-preset {
+    background-color: #344e67;
+    border-color: #9cb6d0;
+    color: #ffffff;
+}
+html[data-theme="dark"] #f24-register-page .f24-preset:hover {
+    background-color: #44617e;
+    border-color: #d3e2f2;
+}
+html[data-theme="dark"] #f24-register-page .f24-preset.is-selected {
+    background-color: #1468c0;
+    border-color: #c9e2ff;
+    color: #ffffff;
+}
+html[data-theme="dark"] #f24-register-page .f24-preset.is-selected:hover {
+    background-color: #1056a0;
+}
+html[data-theme="dark"] #f24-register-page .f24-preset-help {
+    color: #e0ebf7;
+}
+html[data-theme="dark"] #f24-register-page .alert-info {
+    background-color: #244960;
+    color: #f1f8fe;
+    border-color: #7daac6;
+}
+@media (max-width: 600px) {
+    #f24-register-page .f24-preset-actions { max-width: none; }
+    #f24-register-page .f24-preset { flex-basis: 100%; }
+}

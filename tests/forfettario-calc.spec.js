@@ -204,5 +204,87 @@
 
 
 
+
+  // V.13.20_step 08 - regressioni sui campi annuali vuoti / zero / importo.
+  h.test('Step08 parser importi fiscali distingue vuoto, zero e cifre italiane', function () {
+    h.assertEqual(F.parseManualFiscalAmount(''), null);
+    h.assertEqual(F.parseManualFiscalAmount('   '), null);
+    h.assertEqual(F.parseManualFiscalAmount(null), null);
+    h.assertEqual(F.parseManualFiscalAmount('0'), 0);
+    h.assertEqual(F.parseManualFiscalAmount('0,00'), 0);
+    h.assertEqual(F.parseManualFiscalAmount('3267,75'), 3267.75);
+    h.assertEqual(F.parseManualFiscalAmount('1.513,52'), 1513.52);
+    h.assertEqual(F.parseManualFiscalAmount('1513.52'), 1513.52);
+    let rejected = false;
+    try { F.parseManualFiscalAmount('123abc'); } catch (_) { rejected = true; }
+    h.assertTrue(rejected, 'Non accettare importi malformati');
+  });
+
+  h.test('Step08 LM35 vuoto/null riusa stima teorica e non diventa 0 dichiarato', function () {
+    const backup = {
+      companyInfo: {
+        coefficienteRedditivita: 67, aliquotaSostitutiva: 15, aliquotaContributi: 26.07,
+        taxAdjustmentsByYear: { '2025': { lm: { contributiDeducibiliVersati: null } } }
+      },
+      invoices: [{ date: '2025-03-10', type: 'Fattura', status: 'Pagata', totalePrestazioni: 10000,
+        totaleImponibile: 10000, total: 10000, importoBollo: 0 }]
+    };
+    const s = F.computeYearlySummary(backup, { year: 2025 }).forfettarioSimulation;
+    h.assertFalse(s.usaContributiDeducibiliManuali);
+    h.assertApprox(s.contributiDeducibiliPerImposta, s.contributiINPSStimati, .00001);
+  });
+
+  h.test('Step08 LM35 zero esplicito mantiene il valore dichiarato 0', function () {
+    const backup = {
+      companyInfo: {
+        coefficienteRedditivita: 67, aliquotaSostitutiva: 15, aliquotaContributi: 26.07,
+        taxAdjustmentsByYear: { '2025': { lm: { contributiDeducibiliVersati: 0 } } }
+      },
+      invoices: [{ date: '2025-03-10', type: 'Fattura', status: 'Pagata', totalePrestazioni: 10000,
+        totaleImponibile: 10000, total: 10000, importoBollo: 0 }]
+    };
+    const s = F.computeYearlySummary(backup, { year: 2025 }).forfettarioSimulation;
+    h.assertTrue(s.usaContributiDeducibiliManuali);
+    h.assertEqual(s.contributiDeducibiliPerImposta, 0);
+  });
+
+  h.test('Step08 LM35 null prevale su importi legacy annuali senza riscrivere gli altri anni', function () {
+    const companyInfo = {
+      coefficienteRedditivita: 67, aliquotaSostitutiva: 15, aliquotaContributi: 26.07,
+      contributiDeducibiliByYear: { '2025': 9999 },
+      taxAdjustmentsByYear: {
+        '2024': { lm: { contributiDeducibiliVersati: 777 } },
+        '2025': { lm: { contributiDeducibiliVersati: null } },
+        '2026': { lm: { acconto1F24: 229, acconto2F24: 229 }, inps: { acconto1F24: 1513.52, acconto2F24: 1513.52 } }
+      }
+    };
+    const invoices = [
+      { date: '2024-06-10', type: 'Fattura', status: 'Pagata', totalePrestazioni: 10000, totaleImponibile: 10000, total: 10000 },
+      { date: '2025-06-10', type: 'Fattura', status: 'Pagata', totalePrestazioni: 10000, totaleImponibile: 10000, total: 10000 }
+    ];
+    const y25 = F.computeYearlySummary({ companyInfo, invoices }, { year: 2025 });
+    const y24 = F.computeYearlySummary({ companyInfo, invoices }, { year: 2024 });
+    h.assertFalse(y25.companyParams.hasContributiDeducibiliVersati);
+    h.assertTrue(y24.companyParams.hasContributiDeducibiliVersati);
+    h.assertEqual(y24.companyParams.contributiDeducibiliVersati, 777);
+    h.assertEqual(y25.companyParams.accontoImpostaAnnoSuccessivo1F24, 229);
+    h.assertEqual(y25.companyParams.accontoInpsAnnoSuccessivo2F24, 1513.52);
+  });
+
+  h.test('Step08 importi F24 rimangono separati per anno senza riporto automatico', function () {
+    const F24 = F.parseManualFiscalAmount('1.513,52');
+    const companyInfo = {
+      coefficienteRedditivita: 67, aliquotaSostitutiva: 15, aliquotaContributi: 26.07,
+      taxAdjustmentsByYear: {
+        '2025': { lm: { contributiDeducibiliVersati: null }, inps: { saldoF24: 516 } },
+        '2026': { lm: { acconto1F24: 229, acconto2F24: 229 }, inps: { acconto1F24: F24, acconto2F24: F24 } }
+      }
+    };
+    const output = F.computeYearlySummary({ companyInfo, invoices: [] }, { year: 2026 });
+    h.assertEqual(output.companyParams.accontiImpostaVersati, 0);
+    h.assertEqual(output.companyParams.inpsVersatiAnno, 0);
+    h.assertEqual(output.companyParams.fiscalAdjustments.incomeYearData.inps.acconto2F24, 1513.52);
+  });
+
   h.run();
 })();

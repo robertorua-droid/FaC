@@ -15,7 +15,7 @@
   <!-- Font Awesome CSS -->
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet" />
   <!-- Stile personalizzato -->
-  <link href="css/style.css?v=13.20-step04" rel="stylesheet" />
+  <link href="css/style.css?v=13.20-step14" rel="stylesheet" />
 </head>
 
 <body>
@@ -216,6 +216,7 @@
                 id="menu-simulazione-ordinario"><i class="fas fa-scale-balanced"></i> Simulazione (Ord.)</a></li>
             <li class="nav-item"><a class="nav-link" data-target="simulazione-lm" href="#" id="menu-simulazione-lm"><i
                   class="fas fa-calculator"></i> Simulazione (LM)</a></li>
+            <li class="nav-item"><a class="nav-link" data-target="registro-f24" href="#" id="menu-registro-f24"><i class="fas fa-receipt"></i> Registro F24</a></li>
           </div>
         </div>
 
@@ -299,7 +300,7 @@
                 <i class="fas fa-rocket fa-4x"></i>
               </div>
               <div class="col-md-10">
-                <h3 class="mb-1">FAC - V.13.20_step 05</h3>
+                <h3 class="mb-1">FAC - V.13.20_step 14</h3>
                 <p class="text-muted">Versione Stabile Cloud per Professionisti.</p>
                 <p class="small text-muted mb-0"><i class="fas fa-check-circle text-success"></i> Sincronizzazione Cloud
                   Attiva</p>
@@ -369,9 +370,15 @@
                   <label class="form-label">Anno</label>
                   <select id="dash-year" class="form-select"></select>
                 </div>
-                <div class="col-6 col-md-3" id="dash-month-wrap" style="display:none;">
+                <div class="col-6 col-md-2" id="dash-month-wrap" style="display:none;">
                   <label class="form-label">Mese</label>
                   <select id="dash-month" class="form-select"></select>
+                </div>
+                <div class="col-12 col-md-3">
+                  <label class="form-label" for="dash-end-customer">Cliente finale</label>
+                  <select id="dash-end-customer" class="form-select">
+                    <option value="all">Tutti i clienti finali</option>
+                  </select>
                 </div>
                 <div class="col-12 col-md-2">
                   <button id="dash-refresh-btn" class="btn btn-primary w-100">Aggiorna</button>
@@ -379,8 +386,8 @@
               </div>
               <div class="small text-muted mt-2">
                 Suggerimento: in modalità Annuale la tabella sotto mostra il dettaglio mensile; in modalità Mensile
-                mostra
-                il dettaglio giornaliero.
+                mostra il dettaglio giornaliero. Il filtro Cliente finale usa l'anagrafica assegnata al <strong>Progetto</strong>,
+                non il cliente "Fatturo a" della commessa.
               </div>
             </div>
           </div>
@@ -572,6 +579,12 @@
           </div>
           <div class="border rounded p-3 bg-light" id="lm-output"></div>
         </div>
+        <!-- REGISTRO F24 FORFETTARIO: autonomo, non tocca acquisti o documenti -->
+        <div class="content-section d-none" id="registro-f24">
+          <h2>Registro F24 — pagamenti e scadenze</h2>
+          <p class="text-muted">Inserisci i versamenti dai modelli F24. Il collegamento alla simulazione è controllato e impedisce il doppio conteggio.</p>
+          <div id="f24-register-page"></div>
+        </div>
         <div class="content-section d-none" id="anagrafica-clienti">
           <h2>Anagrafica Clienti <button class="btn btn-success float-end" id="newCustomerBtn"><i
                 class="fas fa-plus"></i>
@@ -701,6 +714,22 @@
                   <div class="col-md-9">
                     <label class="form-label">Note</label>
                     <input class="form-control" id="purchase-notes" placeholder="Note interne" type="text" />
+                  </div>
+                </div>
+                <!-- RF19: il piano rateale è visibile e gestito solo per il Forfettario. -->
+                <div id="purchase-forfettario-plan" class="d-none border rounded p-3 mt-3">
+                  <div class="form-check mb-2">
+                    <input type="checkbox" class="form-check-input" id="purchase-installments-enabled">
+                    <label class="form-check-label fw-semibold" for="purchase-installments-enabled">Pagamento rateale (solo Forfettario)</label>
+                  </div>
+                  <p class="small text-muted mb-2">Inserisci tutte le rate e le scadenze concordate. Il pagamento di una rata non salda automaticamente la fattura. La fattura non entra nei calcoli LM/RR.</p>
+                  <div id="purchase-installments-body" class="d-none">
+                    <div class="table-responsive"><table class="table table-sm align-middle">
+                      <thead><tr><th>Scadenza</th><th>Importo €</th><th>Pagata</th><th>Data pagamento</th><th></th></tr></thead>
+                      <tbody id="purchase-installments-tbody"></tbody>
+                    </table></div>
+                    <button class="btn btn-sm btn-outline-primary" type="button" id="purchase-installment-add"><i class="fas fa-plus me-1"></i>Aggiungi rata</button>
+                    <div class="small mt-2" id="purchase-installments-summary" aria-live="polite"></div>
                   </div>
                 </div>
                 <hr />
@@ -915,8 +944,8 @@
             <thead>
               <tr>
                 <th>Tipo</th>
-                <th>Numero</th>
                 <th>Data</th>
+                <th>Numero</th>
                 <th>Cliente</th>
                 <th class="text-end-numbers">Netto da incassare</th>
                 <th class="text-end-numbers">Scadenza</th>
@@ -1323,7 +1352,7 @@
                         <i class="fas fa-rocket fa-4x text-primary"></i>
                       </div>
                       <div class="col-md-10">
-                        <h3 class="mb-1">FAC - V.13.20_step 05</h3>
+                        <h3 class="mb-1">FAC - V.13.20_step 14</h3>
                         <p class="text-muted">Versione Stabile Cloud per Professionisti.</p>
                         <div class="mt-4">
                           <button class="btn btn-primary" id="btn-view-changelog">
@@ -1899,7 +1928,8 @@
                 <div class="col-md-8">
                   <label class="form-label">Cliente finale (opzionale)</label>
                   <select class="form-select" id="project-endCustomer"></select>
-                  <div class="form-text">Utile per avere progetti con clienti finali diversi nella stessa Commessa.
+                  <div class="form-text">Proposto automaticamente da <strong>Fatturo a</strong> della Commessa.
+                    Puoi scegliere un cliente diverso: la selezione manuale viene rispettata.
                   </div>
                 </div>
               </div>
@@ -2331,6 +2361,76 @@
       </div>
     </div>
 
+    <!-- GUIDA F24 PASSO PASSO: modale indipendente, solo regime Forfettario via pulsante Fiscalita' -->
+    <div class="modal fade" id="fiscalF24GuideModal" tabindex="-1" aria-hidden="true"
+      aria-labelledby="fiscalF24GuideModalTitle">
+      <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title" id="fiscalF24GuideModalTitle"><i class="fas fa-book-open me-2"></i>Guida passo passo F24 — Fiscalità Forfettario</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Chiudi"></button>
+          </div>
+          <div class="modal-body">
+            <p class="lead fs-6"><b>Regola fondamentale:</b> per la dichiarazione presentata nel 2026 sui redditi 2025, in FAC seleziona <b>Anno redditi 2025</b>, anche se gli F24 sono datati 2026.</p>
+            <div class="alert alert-info py-2">Guida operativa della simulazione FAC, non istruzioni per predisporre F24 o dichiarazioni. Un F24 da pagare non prova che sia già stato versato.</div>
+            <h6 class="mt-3">1. Apri la sezione corretta</h6>
+            <ol>
+              <li>Apri <b>Fiscalità → Simulazione Fiscale (Quadro LM + Quadro RR/PXX)</b>.</li>
+              <li>Seleziona un <b>anno specifico</b> (es. 2025), non «Tutti».</li>
+              <li>Scorri a <b>Dati dichiarativi annuali</b>. Qui trovi LM, RR/PXX e acconti anno successivo.</li>
+            </ol>
+            <h6 class="mt-3">2. Riconosci il codice e il periodo sull'F24</h6>
+            <div class="table-responsive"><table class="table table-sm table-bordered align-middle">
+              <thead><tr><th>F24</th><th>Cosa significa</th><th>Campo FAC (anno redditi 2025)</th></tr></thead>
+              <tbody>
+                <tr><td><b>1790</b> / 2026</td><td>1ª rata acconto imposta 2026</td><td>Acconti 2026 → 1790, 1ª rata</td></tr>
+                <tr><td><b>1791</b> / 2026</td><td>2ª rata (o unica) acconto imposta 2026</td><td>Acconti 2026 → 1791, 2ª rata</td></tr>
+                <tr><td><b>1792</b> / 2025</td><td>Saldo imposta 2025, se presente</td><td>LM → Saldo F24 imposta 1792</td></tr>
+                <tr><td><b>PXX</b> / 01/2025–12/2025</td><td>Saldo/conguaglio INPS 2025</td><td>RR → Saldo F24 PXX anno redditi</td></tr>
+                <tr><td><b>PXX</b> / 01/2026–12/2026</td><td>Acconto INPS 2026</td><td>Acconti 2026 → PXX 1ª o 2ª rata, secondo F24/scadenza</td></tr>
+              </tbody>
+            </table></div>
+            <h6 class="mt-3">3. F24 estivo — esempio luglio 2026</h6>
+            <p class="mb-1">Dal modello con scadenza <b>20/07/2026</b> (totale € 2.258,52), mentre visualizzi il <b>2025</b>:</p>
+            <ol>
+              <li>RR / Saldo F24 PXX anno redditi = <b>516,00 €</b> (periodo 2025).</li>
+              <li>Acconti 2026 / 1790 1ª rata = <b>229,00 €</b>.</li>
+              <li>Acconti 2026 / PXX 1ª rata = <b>1.513,52 €</b>.</li>
+              <li>Non inventare ancora i valori della 2ª rata. Premi <b>Salva e ricalcola</b>.</li>
+            </ol>
+            <h6 class="mt-3">4. F24 di novembre — stessa schermata, stesso anno redditi</h6>
+            <p class="mb-1">Dal modello con scadenza <b>30/11/2026</b> (totale € 1.742,52):</p>
+            <ol>
+              <li>Seleziona di nuovo <b>2025</b>. Controlla che la prima rata estiva sia ancora presente.</li>
+              <li>Acconti 2026 / 1791 2ª rata = <b>229,00 €</b>.</li>
+              <li>Acconti 2026 / PXX 2ª rata = <b>1.513,52 €</b>.</li>
+              <li>Non sovrascrivere la prima rata e non aggiungere 516 € agli acconti 2026. Premi <b>Salva e ricalcola</b>.</li>
+            </ol>
+            <div class="alert alert-secondary py-2"><b>Controllo:</b> acconti imposta 2026 € 458,00; acconti PXX 2026 € 3.027,04; acconti complessivi € 3.485,04. Aggiungendo il saldo INPS 2025 di € 516,00, i due F24 totalizzano € 4.001,04.</div>
+            <h6 class="mt-3">5. Gli altri campi LM e RR non si deducono dai due F24</h6>
+            <div class="table-responsive"><table class="table table-sm table-bordered align-middle">
+              <thead><tr><th>Campo FAC</th><th>Documento da consultare</th></tr></thead>
+              <tbody>
+                <tr><td>LM35 — contributi deducibili versati</td><td><b>Quadro LM</b> o prospetto del commercialista (versamenti deducibili dell'anno)</td></tr>
+                <tr><td>Acconti imposta già versati per il 2025</td><td>F24/prospetto riferiti all'imposta per il <b>2025</b>, non 1790/1791 del 2026</td></tr>
+                <tr><td>Crediti/compensazioni imposta</td><td>Prospetto dichiarativo o crediti riconosciuti</td></tr>
+                <tr><td>Contributi RR/PXX già versati per l'anno 2025</td><td><b>Quadro RR</b>/prospetto contributivo e pagamenti già riconosciuti per il 2025</td></tr>
+              </tbody>
+            </table></div>
+            <div class="alert alert-warning py-2">Non copiare automaticamente <b>3.267,75 €</b> nei campi LM35 e RR: era una precedente ricostruzione teorica, non verificata dagli F24. <b>Vuoto</b> = dato non ancora noto; <b>0</b> scritto espressamente = valore zero dichiarato; <b>importo</b> = valore confermato. I valori già salvati non si modificano senza una tua azione.</div>
+            <h6 class="mt-3">6. L'anno dopo: riporto assistito, senza duplicare</h6>
+            <ol>
+              <li>Quando esamini i redditi <b>2026</b>, in FAC seleziona <b>Anno 2026</b>.</li>
+              <li>Vedrai gli acconti 2026 registrati. Dopo aver verificato i pagamenti, usa i pulsanti <b>Usa per acconti imposta</b> e/o <b>Usa per contributi RR/PXX</b>.</li>
+              <li>Controlla i valori proposti, poi premi <b>Salva e ricalcola</b> una sola volta. Se una rata non è stata pagata, non riportarla come già versata.</li>
+            </ol>
+            <p class="small text-muted mb-0">Regola ogni anno: estate N+1 = saldo N e 1ª rata N+1; novembre N+1 = 2ª rata N+1. Per i saldi ufficiali e LM35/RR, fa fede la documentazione del commercialista. Vedi anche Manuale → Guida F24 e dati dichiarativi annuali.</p>
+          </div>
+          <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Chiudi guida</button></div>
+        </div>
+      </div>
+    </div>
+
     <!-- MODALE DETTAGLIO FATTURA -->
     <div aria-hidden="true" aria-labelledby="invoiceDetailModalTitle" class="modal fade" id="invoiceDetailModal"
       tabindex="-1">
@@ -2377,71 +2477,75 @@
     <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
     <!-- App Script Unico -->
-    <script src="js/core/domain-constants.js?v=13.20-step04"></script>
-    <script src="js/core/tax-regime-policy.js?v=13.20-step04"></script>
-    <script src="js/core/app-store.js?v=13.20-step04"></script>
-    <script src="js/core/domain-normalizers.js?v=13.20-step04"></script>
-    <script src="js/core/utils.js?v=13.20-step04"></script>
-    <script src="js/core/form-helpers.js?v=13.20-step04"></script>
-    <script src="js/services/firebase-cloud.js?v=13.20-step04"></script>
-    <script src="js/ui/ui-regime-helpers.js?v=13.20-step04"></script>
-<script src="js/ui/navigation-visibility.js?v=13.20-step04"></script>
-    <script src="js/ui/company-render.js?v=13.20-step04"></script>
-    <script src="js/ui/masterdata-render.js?v=13.20-step04"></script>
-    <script src="js/ui/scadenziario-render.js?v=13.20-step04"></script>
-    <script src="js/ui/dashboard-render.js?v=13.20-step04"></script>
-    <script src="js/ui/analysis-render.js?v=13.20-step04"></script>
-    <script src="js/ui/tax-render.js?v=13.20-step04"></script>
-    <script src="js/ui/ui-refresh.js?v=13.20-step04"></script>
-    <script src="js/ui/ui-render.js?v=13.20-step05"></script>
+    <script src="js/core/domain-constants.js?v=13.20-step14"></script>
+    <script src="js/core/tax-regime-policy.js?v=13.20-step14"></script>
+    <script src="js/core/app-store.js?v=13.20-step14"></script>
+    <script src="js/core/domain-normalizers.js?v=13.20-step14"></script>
+    <script src="js/core/utils.js?v=13.20-step14"></script>
+    <script src="js/core/form-helpers.js?v=13.20-step14"></script>
+    <script src="js/services/firebase-cloud.js?v=13.20-step14"></script>
+    <script src="js/ui/ui-regime-helpers.js?v=13.20-step14"></script>
+<script src="js/ui/navigation-visibility.js?v=13.20-step14"></script>
+    <script src="js/ui/company-render.js?v=13.20-step14"></script>
+    <script src="js/ui/masterdata-render.js?v=13.20-step14"></script>
+    <script src="js/ui/scadenziario-render.js?v=13.20-step14"></script>
+    <script src="js/features/dashboard/dashboard-metrics.js?v=13.20-step14"></script>
+    <script src="js/ui/dashboard-render.js?v=13.20-step14"></script>
+    <script src="js/ui/analysis-render.js?v=13.20-step14"></script>
+    <script src="js/ui/tax-render.js?v=13.20-step14"></script>
+    <script src="js/ui/ui-refresh.js?v=13.20-step14"></script>
+    <script src="js/ui/ui-render.js?v=13.20-step14"></script>
 
-    <script src="js/features/masterdata/masterdata-helpers.js?v=13.20-step04"></script>
-    <script src="js/features/auth/auth-module.js?v=13.20-step04"></script>
-    <script src="js/features/navigation/docs-content.js?v=13.20-step05"></script>
-    <script src="js/features/navigation/navigation-module.js?v=13.20-step04"></script>
-    <script src="js/features/theme/theme-module.js?v=13.20-step04"></script>
-    <script src="js/features/dashboard/dashboard-module.js?v=13.20-step04"></script>
-    <script src="js/features/commesse/commesse-module.js?v=13.20-step04"></script>
-    <script src="js/features/commesse/projects-module.js?v=13.20-step04"></script>
-    <script src="js/features/commesse/timesheet-module.js?v=13.20-step04"></script>
-    <script src="js/features/commesse/timesheet-export.js?v=13.20-step04"></script>
-    <script src="js/features/registri-iva/registri-iva-module.js?v=13.20-step04"></script>
-    <script src="js/features/masterdata/customers-module.js?v=13.20-step04"></script>
-    <script src="js/features/masterdata/products-module.js?v=13.20-step04"></script>
-    <script src="js/features/masterdata/suppliers-module.js?v=13.20-step04"></script>
-    <script src="js/features/invoices/invoices-common-calc.js?v=13.20-step04"></script>
-    <script src="js/features/invoices/invoice-calculator.js?v=13.20-step04"></script>
-    <script src="js/features/invoices/invoice-service.js?v=13.20-step04"></script>
-    <script src="js/features/invoices/invoice-form-session-service.js?v=13.20-step04"></script>
-    <script src="js/features/invoices/invoice-form-state-service.js?v=13.20-step04"></script>
-    <script src="js/features/invoices/invoice-validation-service.js?v=13.20-step04"></script>
-    <script src="js/features/invoices/invoice-submit-service.js?v=13.20-step04"></script>
-    <script src="js/features/invoices/invoice-line-service.js?v=13.20-step04"></script>
-    <script src="js/features/invoices/invoice-form-ui-service.js?v=13.20-step05"></script>
-    <script src="js/features/invoices/invoice-persistence-service.js?v=13.20-step04"></script>
-    <script src="js/features/invoices/invoice-timesheet-attachment-service.js?v=13.20-step04"></script>
-    <script src="js/features/invoices/invoice-timesheet-pdf-service.js?v=13.20-step04"></script>
-    <script src="js/features/invoices/invoice-print-service.js?v=13.20-step04"></script>
-    <script src="js/features/invoices/invoice-export-service.js?v=13.20-step04"></script>
-    <script src="js/features/invoices/invoice-xml-validator.js?v=13.20-step04"></script>
-    <script src="js/features/invoices/invoice-xml-mapper.js?v=13.20-step04"></script>
-    <script src="js/features/invoices/invoices-form-module.js?v=13.20-step04"></script>
-    <script src="js/features/invoices/invoices-timesheet-import-module.js?v=13.20-step04"></script>
-    <script src="js/features/invoices/invoices-list-module.js?v=13.20-step04"></script>
-    <script src="js/features/invoices/invoices-xml-module.js?v=13.20-step04"></script>
-    <script src="js/features/invoices/invoices-pdf-module.js?v=13.20-step04"></script>
-    <script src="js/features/company/company-module.js?v=13.20-step04"></script>
-    <script src="js/features/scadenziario/scadenziario-module.js?v=13.20-step04"></script>
-    <script src="js/features/notes/notes-module.js?v=13.20-step04"></script>
-    <script src="js/features/migration/migration-module.js?v=13.20-step04"></script>
-    <script src="js/features/purchases/purchases-module.js?v=13.20-step04"></script>
-    <script src="js/features/purchases/purchase-xml-import-module.js?v=13.20-step04"></script>
-    <script src="js/features/tax/forfettario-calc.js?v=13.20-step04"></script>
-    <script src="js/features/tax/ordinario-calc.js?v=13.20-step04"></script>
-    <script src="js/features/tax/ordinario-sim-module.js?v=13.20-step04"></script>
+    <script src="js/features/masterdata/masterdata-helpers.js?v=13.20-step14"></script>
+    <script src="js/features/auth/auth-module.js?v=13.20-step14"></script>
+    <script src="js/features/navigation/docs-content.js?v=13.20-step14"></script>
+    <script src="js/features/navigation/navigation-module.js?v=13.20-step14"></script>
+    <script src="js/features/theme/theme-module.js?v=13.20-step14"></script>
+    <script src="js/features/dashboard/dashboard-module.js?v=13.20-step14"></script>
+    <script src="js/features/commesse/commesse-module.js?v=13.20-step14"></script>
+    <script src="js/features/commesse/projects-module.js?v=13.20-step14"></script>
+    <script src="js/features/commesse/timesheet-module.js?v=13.20-step14"></script>
+    <script src="js/features/commesse/timesheet-export.js?v=13.20-step14"></script>
+    <script src="js/features/registri-iva/registri-iva-module.js?v=13.20-step14"></script>
+    <script src="js/features/masterdata/customers-module.js?v=13.20-step14"></script>
+    <script src="js/features/masterdata/products-module.js?v=13.20-step14"></script>
+    <script src="js/features/masterdata/suppliers-module.js?v=13.20-step14"></script>
+    <script src="js/features/invoices/invoices-common-calc.js?v=13.20-step14"></script>
+    <script src="js/features/invoices/invoice-calculator.js?v=13.20-step14"></script>
+    <script src="js/features/invoices/invoice-service.js?v=13.20-step14"></script>
+    <script src="js/features/invoices/invoice-form-session-service.js?v=13.20-step14"></script>
+    <script src="js/features/invoices/invoice-form-state-service.js?v=13.20-step14"></script>
+    <script src="js/features/invoices/invoice-validation-service.js?v=13.20-step14"></script>
+    <script src="js/features/invoices/invoice-submit-service.js?v=13.20-step14"></script>
+    <script src="js/features/invoices/invoice-line-service.js?v=13.20-step14"></script>
+    <script src="js/features/invoices/invoice-form-ui-service.js?v=13.20-step14"></script>
+    <script src="js/features/invoices/invoice-persistence-service.js?v=13.20-step14"></script>
+    <script src="js/features/invoices/invoice-timesheet-attachment-service.js?v=13.20-step14"></script>
+    <script src="js/features/invoices/invoice-timesheet-pdf-service.js?v=13.20-step14"></script>
+    <script src="js/features/invoices/invoice-print-service.js?v=13.20-step14"></script>
+    <script src="js/features/invoices/invoice-export-service.js?v=13.20-step14"></script>
+    <script src="js/features/invoices/invoice-xml-validator.js?v=13.20-step14"></script>
+    <script src="js/features/invoices/invoice-xml-mapper.js?v=13.20-step14"></script>
+    <script src="js/features/invoices/invoices-form-module.js?v=13.20-step14"></script>
+    <script src="js/features/invoices/invoices-timesheet-import-module.js?v=13.20-step14"></script>
+    <script src="js/features/invoices/invoices-list-module.js?v=13.20-step14"></script>
+    <script src="js/features/invoices/invoices-xml-module.js?v=13.20-step14"></script>
+    <script src="js/features/invoices/invoices-pdf-module.js?v=13.20-step14"></script>
+    <script src="js/features/company/company-module.js?v=13.20-step14"></script>
+    <script src="js/features/scadenziario/scadenziario-module.js?v=13.20-step14"></script>
+    <script src="js/features/notes/notes-module.js?v=13.20-step14"></script>
+    <script src="js/features/migration/migration-module.js?v=13.20-step14"></script>
+    <script src="js/features/purchases/forfettario-payment-plan.js?v=13.20-step14"></script>
+    <script src="js/features/purchases/purchases-module.js?v=13.20-step14"></script>
+    <script src="js/features/purchases/purchase-xml-import-module.js?v=13.20-step14"></script>
+    <script src="js/features/tax/f24-register.js?v=13.20-step14"></script>
+    <script src="js/ui/f24-register-render.js?v=13.20-step14"></script>
+    <script src="js/features/tax/forfettario-calc.js?v=13.20-step14"></script>
+    <script src="js/features/tax/ordinario-calc.js?v=13.20-step14"></script>
+    <script src="js/features/tax/ordinario-sim-module.js?v=13.20-step14"></script>
 
-    <script src="js/app/invoice-xml-migration.js?v=13.20-step04"></script>
-    <script src="js/app/app-bootstrap.js?v=13.20-step04"></script>
+    <script src="js/app/invoice-xml-migration.js?v=13.20-step14"></script>
+    <script src="js/app/app-bootstrap.js?v=13.20-step14"></script>
 </body>
 
 </html>

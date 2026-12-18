@@ -137,7 +137,20 @@ function refreshDashboardFilters() {
     const $year = $('#dash-year');
     const $month = $('#dash-month');
     const $mode = $('#dash-mode');
+    const $customer = $('#dash-end-customer');
     if (!$year.length || !$month.length || !$mode.length) return;
+
+    // Preserve the filter on rerender; never infer a "cliente finale" from "Fatturo a".
+    if ($customer.length && typeof DashboardMetrics !== 'undefined') {
+        const previousCustomer = String($customer.val() || DashboardMetrics.ALL);
+        const choices = DashboardMetrics.options(getData('projects') || [], getData('customers') || []);
+        $customer.empty();
+        $customer.append($('<option>').val(DashboardMetrics.ALL).text('Tutti i clienti finali'));
+        choices.forEach(opt => $customer.append($('<option>').val(opt.key).text(opt.label)));
+        $customer.append($('<option>').val(DashboardMetrics.UNASSIGNED).text('Senza cliente finale'));
+        const stillAvailable = $customer.find('option').toArray().some(o => o.value === previousCustomer);
+        $customer.val(stillAvailable ? previousCustomer : DashboardMetrics.ALL);
+    }
 
     const prevYear = String($year.val() || '').trim();
     const prevMonth = String($month.val() || '').trim();
@@ -210,7 +223,16 @@ function renderDashboardPage() {
     const projectsMap = new Map((getData('projects') || []).map(p => [String(p.id), p]));
     const customersMap = new Map((getData('customers') || []).map(c => [String(c.id), c]));
 
-    const worklogs = (getData('worklogs') || []).filter(wl => wl && wl.date && String(wl.date) >= start && String(wl.date) <= end);
+    const selectedCustomer = String($('#dash-end-customer').val() || DashboardMetrics.ALL);
+    const customerMetrics = DashboardMetrics.compute({
+        worklogs: getData('worklogs') || [],
+        projects: getData('projects') || [],
+        customers: getData('customers') || [],
+        start, end, customerFilter: selectedCustomer
+    });
+    const worklogs = customerMetrics.filteredWorklogs;
+    const isCustomerFiltered = selectedCustomer !== DashboardMetrics.ALL;
+    const customerFilterName = String($('#dash-end-customer option:selected').text() || 'Tutti i clienti finali');
 
     let totMin = 0;
     let totMinFinal = 0;
@@ -218,6 +240,8 @@ function renderDashboardPage() {
     let billMinFinal = 0;
     let invoicedMin = 0;
     let invoicedMinFinal = 0;
+    let pendingMin = 0;
+    let pendingMinFinal = 0;
 
     // aggregazioni (commessa = fatturo a, CF = cliente finale)
     const byProject = {};   // projectId -> {tot,bill,invoiced, totFinal,billFinal,invoicedFinal, commessaId, endCustomerName, projectCode, projectName}
@@ -225,12 +249,7 @@ function renderDashboardPage() {
     const byPeriod = {};    // YYYY-MM o YYYY-MM-DD -> {tot,bill, totFinal,billFinal}
 
     function getMinutesFinal(wl) {
-        const base = parseInt(wl.minutes, 10) || 0;
-        // Fix: se minutesFinal è 0, deve restituire 0, non base!
-        if (wl.minutesFinal != null && wl.minutesFinal !== '') {
-            return parseInt(wl.minutesFinal, 10) || 0;
-        }
-        return base;
+        return DashboardMetrics.minutesFinal(wl); // explicit minutesFinal=0 is preserved
     }
 
     function getEndCustomerName(projectId) {
@@ -260,6 +279,7 @@ function renderDashboardPage() {
         if (billable) billMinFinal += minutesFinal;
         if (invoiced) invoicedMin += minutes;
         if (invoiced) invoicedMinFinal += minutesFinal;
+        if (billable && !invoiced) { pendingMin += minutes; pendingMinFinal += minutesFinal; }
 
         const pid = String(wl.projectId || '');
         const cid = String(wl.commessaId || '');
@@ -313,58 +333,66 @@ function renderDashboardPage() {
         if (mode === 'month') key = String(wl.date).slice(0, 10);
         else key = String(wl.date).slice(0, 7);
 
-        if (!byPeriod[key]) byPeriod[key] = { tot: 0, bill: 0, totFinal: 0, billFinal: 0 };
+        if (!byPeriod[key]) byPeriod[key] = DashboardMetrics.emptyTotals();
         byPeriod[key].tot += minutes;
         byPeriod[key].totFinal += minutesFinal;
-        if (billable) byPeriod[key].bill += minutes;
-        if (billable) byPeriod[key].billFinal += minutesFinal;
+        if (billable) { byPeriod[key].bill += minutes; byPeriod[key].billFinal += minutesFinal; }
+        if (invoiced) { byPeriod[key].invoiced += minutes; byPeriod[key].invoicedFinal += minutesFinal; }
+        if (billable && !invoiced) { byPeriod[key].pending += minutes; byPeriod[key].pendingFinal += minutesFinal; }
     }
 
-    // KPI cards
+    // KPI: with a specific cliente finale the primary measure is minutesFinal.
+    // In "Tutti" the original commessa-primary presentation is retained.
     const periodLabel = (mode === 'month')
         ? (`${_dashMonthName(parseInt(month, 10))} ${year}`)
         : (`Anno ${year}`);
+    const kpiValue = (main, fin) => _dashFormatHoursFromMinutes(isCustomerFiltered ? fin : main);
+    const kpiSecondary = (main, fin) => isCustomerFiltered
+        ? `Ore commessa: <b>${_dashFormatHoursFromMinutes(main)}</b>`
+        : `Ore cliente finale (CF): <b>${_dashFormatHoursFromMinutes(fin)}</b>`;
+    const kpiScope = isCustomerFiltered ? 'cliente finale' : 'commessa';
+    const notAssignedNotice = customerMetrics.withoutCustomerCount > 0
+        ? `<div class="alert alert-info py-2 mb-3" role="status">
+             <strong>${customerMetrics.withoutCustomerCount} worklog senza Cliente finale</strong> nel periodo.
+             Per attribuirli a un cliente, imposta <strong>Cliente finale</strong> nei rispettivi <strong>Progetti</strong>.
+             Non vengono attribuiti automaticamente al cliente "Fatturo a" della commessa.
+           </div>`
+        : '';
 
     const kpiHtml = `
+      <div class="small text-muted mb-2">${escapeHtml(periodLabel)} · Cliente finale: <strong>${escapeHtml(customerFilterName)}</strong>
+        · ${worklogs.length} worklog nel filtro (${_dashFormatDateIT(start)} - ${_dashFormatDateIT(end)})</div>
+      ${notAssignedNotice}
       <div class="row g-3 mb-3">
         <div class="col-12 col-md-6 col-lg-3">
-          <div class="card shadow-sm">
-            <div class="card-body">
-              <div class="text-muted small">Ore timesheet totali (commessa)</div>
-              <div class="display-6">${_dashFormatHoursFromMinutes(totMin)}</div>
-              <div class="small text-muted">Cliente finale: <b>${_dashFormatHoursFromMinutes(totMinFinal)}</b></div>
-              <div class="small text-muted">${worklogs.length} righe nel periodo (${_dashFormatDateIT(start)} - ${_dashFormatDateIT(end)})</div>
-            </div>
-          </div>
+          <div class="card shadow-sm h-100"><div class="card-body">
+            <div class="text-muted small">Ore timesheet totali (${kpiScope})</div>
+            <div class="display-6">${kpiValue(totMin, totMinFinal)}</div>
+            <div class="small text-muted">${kpiSecondary(totMin, totMinFinal)}</div>
+          </div></div>
         </div>
         <div class="col-12 col-md-6 col-lg-3">
-          <div class="card shadow-sm">
-            <div class="card-body">
-              <div class="text-muted small">Ore fatturabili (commessa)</div>
-              <div class="display-6">${_dashFormatHoursFromMinutes(billMin)}</div>
-              <div class="small text-muted">Cliente finale: <b>${_dashFormatHoursFromMinutes(billMinFinal)}</b></div>
-              <div class="small text-muted">${totMin ? Math.round((billMin / totMin) * 100) : 0}% del totale commessa</div>
-            </div>
-          </div>
+          <div class="card shadow-sm h-100"><div class="card-body">
+            <div class="text-muted small">Ore fatturabili (${kpiScope})</div>
+            <div class="display-6">${kpiValue(billMin, billMinFinal)}</div>
+            <div class="small text-muted">${kpiSecondary(billMin, billMinFinal)}</div>
+          </div></div>
         </div>
         <div class="col-12 col-md-6 col-lg-3">
-          <div class="card shadow-sm">
-            <div class="card-body">
-              <div class="text-muted small">Ore già fatturate (commessa)</div>
-              <div class="display-6">${_dashFormatHoursFromMinutes(invoicedMin)}</div>
-              <div class="small text-muted">Cliente finale: <b>${_dashFormatHoursFromMinutes(invoicedMinFinal)}</b></div>
-              <div class="small text-muted">worklog collegati a fatture</div>
-            </div>
-          </div>
+          <div class="card shadow-sm h-100"><div class="card-body">
+            <div class="text-muted small">Ore già fatturate (${kpiScope})</div>
+            <div class="display-6">${kpiValue(invoicedMin, invoicedMinFinal)}</div>
+            <div class="small text-muted">${kpiSecondary(invoicedMin, invoicedMinFinal)}</div>
+            <div class="small text-muted">worklog collegati a fatture</div>
+          </div></div>
         </div>
         <div class="col-12 col-md-6 col-lg-3">
-          <div class="card shadow-sm">
-            <div class="card-body">
-              <div class="text-muted small">Periodo</div>
-              <div class="h4 mb-0">${escapeHtml(periodLabel)}</div>
-              <div class="small text-muted">Selettore Annuale/Mensile</div>
-            </div>
-          </div>
+          <div class="card shadow-sm h-100"><div class="card-body">
+            <div class="text-muted small">Ore da fatturare (${kpiScope})</div>
+            <div class="display-6">${kpiValue(pendingMin, pendingMinFinal)}</div>
+            <div class="small text-muted">${kpiSecondary(pendingMin, pendingMinFinal)}</div>
+            <div class="small text-muted">fatturabili e non collegate a fattura</div>
+          </div></div>
         </div>
       </div>
     `;
@@ -374,33 +402,39 @@ function renderDashboardPage() {
     const fmtCell = (main, fin) => {
         const mainHtml = _dashFormatHoursFromMinutes(main);
         const finHtml = _dashFormatHoursFromMinutes(fin);
-        return `${mainHtml}<div class="small text-muted">CF: ${finHtml}</div>`;
+        return isCustomerFiltered
+            ? `${finHtml}<div class="small text-muted">Commessa: ${mainHtml}</div>`
+            : `${mainHtml}<div class="small text-muted">CF: ${finHtml}</div>`;
     };
 
     if (mode === 'year') {
         for (let m = 1; m <= 12; m++) {
             const key = year + '-' + _dashPad2(m);
-            const v = byPeriod[key] || { tot: 0, bill: 0, totFinal: 0, billFinal: 0 };
+            const v = byPeriod[key] || DashboardMetrics.emptyTotals();
             periodRows += `<tr>
               <td>${escapeHtml(_dashMonthName(m))}</td>
               <td class="text-end">${fmtCell(v.tot, v.totFinal)}</td>
               <td class="text-end">${fmtCell(v.bill, v.billFinal)}</td>
+              <td class="text-end">${fmtCell(v.invoiced, v.invoicedFinal)}</td>
+              <td class="text-end">${fmtCell(v.pending, v.pendingFinal)}</td>
               <td class="text-end">${v.tot ? Math.round((v.bill / v.tot) * 100) : 0}%</td>
             </tr>`;
         }
     } else {
         const keys = Object.keys(byPeriod).sort();
         for (const k of keys) {
-            const v = byPeriod[k] || { tot: 0, bill: 0, totFinal: 0, billFinal: 0 };
+            const v = byPeriod[k] || DashboardMetrics.emptyTotals();
             periodRows += `<tr>
               <td>${escapeHtml(_dashFormatDateIT(k))}</td>
               <td class="text-end">${fmtCell(v.tot, v.totFinal)}</td>
               <td class="text-end">${fmtCell(v.bill, v.billFinal)}</td>
+              <td class="text-end">${fmtCell(v.invoiced, v.invoicedFinal)}</td>
+              <td class="text-end">${fmtCell(v.pending, v.pendingFinal)}</td>
               <td class="text-end">${v.tot ? Math.round((v.bill / v.tot) * 100) : 0}%</td>
             </tr>`;
         }
         if (!keys.length) {
-            periodRows = `<tr><td colspan="4" class="text-muted">Nessun worklog nel periodo selezionato.</td></tr>`;
+            periodRows = `<tr><td colspan="6" class="text-muted">Nessun worklog nel periodo e cliente selezionati.</td></tr>`;
         }
     }
 
@@ -416,6 +450,8 @@ function renderDashboardPage() {
                   <th>${mode === 'year' ? 'Mese' : 'Data'}</th>
                   <th class="text-end">Ore totali</th>
                   <th class="text-end">Ore fatturabili</th>
+                  <th class="text-end">Ore già fatturate</th>
+                  <th class="text-end">Ore da fatturare</th>
                   <th class="text-end">%</th>
                 </tr>
               </thead>
@@ -424,6 +460,48 @@ function renderDashboardPage() {
               </tbody>
             </table>
           </div>
+        </div>
+      </div>
+    `;
+
+    // Tabella per Cliente finale: ore CF, da associazione Progetto.endCustomerId.
+    // La categoria "Senza cliente finale" evita attribuzioni arbitrarie al fatturato della commessa.
+    const customerRowsHtml = customerMetrics.rows.map(r => `<tr>
+          <td>${escapeHtml(r.label)}</td>
+          <td class="text-end">${_dashFormatHoursFromMinutes(r.totFinal)}</td>
+          <td class="text-end">${_dashFormatHoursFromMinutes(r.billFinal)}</td>
+          <td class="text-end">${_dashFormatHoursFromMinutes(r.invoicedFinal)}</td>
+          <td class="text-end fw-semibold">${_dashFormatHoursFromMinutes(r.pendingFinal)}</td>
+          <td class="text-end">${r.worklogsCount}</td>
+        </tr>`).join('') || `<tr><td colspan="6" class="text-muted">Nessun worklog per il cliente e periodo selezionati.</td></tr>`;
+    const customerTable = `
+      <div class="card shadow-sm mb-3">
+        <div class="card-header"><strong>Riepilogo ore per Cliente finale</strong></div>
+        <div class="card-body p-0">
+          <div class="table-responsive">
+            <table class="table table-striped table-sm mb-0">
+              <thead><tr>
+                <th>Cliente finale</th>
+                <th class="text-end">Ore totali CF</th>
+                <th class="text-end">Fatturabili CF</th>
+                <th class="text-end">Fatturate CF</th>
+                <th class="text-end">Da fatturare CF</th>
+                <th class="text-end">Worklog</th>
+              </tr></thead>
+              <tbody>${customerRowsHtml}</tbody>
+              <tfoot><tr class="fw-bold">
+                <td>Totale filtro</td>
+                <td class="text-end">${_dashFormatHoursFromMinutes(customerMetrics.totals.totFinal)}</td>
+                <td class="text-end">${_dashFormatHoursFromMinutes(customerMetrics.totals.billFinal)}</td>
+                <td class="text-end">${_dashFormatHoursFromMinutes(customerMetrics.totals.invoicedFinal)}</td>
+                <td class="text-end">${_dashFormatHoursFromMinutes(customerMetrics.totals.pendingFinal)}</td>
+                <td class="text-end">${customerMetrics.totals.worklogsCount}</td>
+              </tr></tfoot>
+            </table>
+          </div>
+          <div class="small text-muted px-3 py-2">Ore CF = ore <code>minutesFinal</code> (se assenti: ore commessa).
+             Fatturate = worklog con fattura collegata; da fatturare = worklog fatturabili non ancora collegati.
+             Un eventuale worklog non fatturabile ma collegato a fattura non entra nelle «Da fatturare».</div>
         </div>
       </div>
     `;
@@ -512,7 +590,7 @@ function renderDashboardPage() {
       </div>
     `;
 
-    $container.html(kpiHtml + periodTable + projectsTable + commesseTable);
+    $container.html(kpiHtml + customerTable + periodTable + projectsTable + commesseTable);
 }
 
 window.renderStatisticsPage = renderStatisticsPage;

@@ -121,6 +121,16 @@
   }
 
 
+  // Solo RF19/Forfettario: la descrizione normativa dipende dalla data del documento,
+  // non dalla data di generazione XML. I documenti fino al 2026 restano invariati.
+  function resolveRiferimentoNormativoForfettario(dataDocumento) {
+    const data = String(dataDocumento || '').trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(data) && data >= '2027-01-01') {
+      return "Operazione senza IVA ex art. 234, c. 1, lett. a), D.Lgs. 117/2026";
+    }
+    return "Operazione in franchigia da IVA ai sensi dell'art. 1, commi 54-89, L. 190/2014";
+  }
+
   function buildGeneralCausaliXml(invoice, isForfettario, rifNormForfettario) {
     const out = [];
     if (String(invoice.type || '') === 'Nota di Credito') {
@@ -183,7 +193,8 @@
     const ivaAzienda = sf(company.aliquotaIva || company.aliquotaIVA || DEFAULT_IVA_ORDINARIO);
     const aliqRitenuta = sf(company.aliquotaRitenuta || 20);
     const naturaForfettario = INVOICE_NATURE_FORFETTARIO;
-    const rifNormForfettario = "Operazione in franchigia da IVA ai sensi dell'art. 1, commi 54-89, L. 190/2014";
+    const dataFattura = invoice.date || new Date().toISOString().slice(0, 10);
+    const rifNormForfettario = isForfettario ? resolveRiferimentoNormativoForfettario(dataFattura) : '';
 
     let datiRitenutaXml = '';
     if (ritenutaAcconto > 0) {
@@ -246,7 +257,6 @@
       });
 
     const progressivoInvio = (Math.random().toString(36) + '00000').slice(2, 7);
-    const dataFattura = invoice.date || new Date().toISOString().slice(0, 10);
     const normalizeTP = function (v) {
       const s = String(v || '').trim().toUpperCase();
       return ['TP01', 'TP02', 'TP03'].includes(s) ? s : 'TP02';

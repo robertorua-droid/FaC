@@ -6,6 +6,33 @@
 
   let _bound = false;
   let editingId = null;
+  // Il valore del committente associato alla Commessa corrente è solo un default UI.
+  // Non vengono modificati Progetti/Timesheet esistenti senza un salvataggio esplicito.
+  let selectedCommessaBillTo = '';
+
+  function billToForCommessa(commessaId) {
+    const cm = (getData('commesse') || []).find(c => String(c.id) === String(commessaId || ''));
+    const id = String(cm && cm.billToCustomerId != null ? cm.billToCustomerId : '').trim();
+    // Non proporre riferimenti orfani o non selezionabili nella combo Cliente finale.
+    return id && (getData('customers') || []).some(c => String(c.id) === id) ? id : '';
+  }
+
+  // Funzione pura: aggiorna il Cliente finale solo se vuoto o ancora uguale
+  // al precedente "Fatturo a"; una scelta diversa non va sovrascritta.
+  function suggestEndCustomer(previousBillTo, nextBillTo, currentEndCustomer) {
+    const prev = String(previousBillTo || '');
+    const next = String(nextBillTo || '');
+    const current = String(currentEndCustomer || '');
+    return !current || (prev && current === prev) ? next : current;
+  }
+
+  function syncEndCustomerOnCommessaChange() {
+    const nextBillTo = billToForCommessa($('#project-commessa').val());
+    const currentFinal = String($('#project-endCustomer').val() || '');
+    const suggested = suggestEndCustomer(selectedCommessaBillTo, nextBillTo, currentFinal);
+    if (suggested !== currentFinal) $('#project-endCustomer').val(suggested);
+    selectedCommessaBillTo = nextBillTo;
+  }
 
   function openModalForNew(prefCommessaId = '') {
     editingId = null;
@@ -14,6 +41,8 @@
     $('#project-name').val('');
     $('#project-code').val('');
     $('#project-endCustomer').val('');
+    selectedCommessaBillTo = '';
+    syncEndCustomerOnCommessaChange();
     $('#project-status').val('attivo');
     $('#project-default-product').val('');
     $('#project-hourly-rate').val('');
@@ -34,6 +63,8 @@
     $('#project-name').val(pr.name || '');
     $('#project-code').val(pr.code || '');
     $('#project-endCustomer').val(String(pr.endCustomerId || ''));
+    // In modifica non applicare default retroattivi: preserva il dato salvato.
+    selectedCommessaBillTo = billToForCommessa(pr.commessaId);
     $('#project-status').val(pr.status || 'attivo');
     $('#project-default-product').val(String(pr.billingProductId || ''));
     $('#project-hourly-rate').val(pr.hourlyRate != null ? pr.hourlyRate : '');
@@ -101,6 +132,8 @@
   function bind() {
     if (_bound) return;
     _bound = true;
+
+    $('#project-commessa').on('change', syncEndCustomerOnCommessaChange);
 
     $('#btn-new-project').on('click', function () {
       const pref = String($('#projects-commessa-filter').val() || '').trim();
@@ -182,4 +215,6 @@
   }
 
   window.AppModules.projects.bind = bind;
+  // Helper di scelta del default, esposto per i test senza accesso a Firestore.
+  window.AppModules.projects.suggestEndCustomer = suggestEndCustomer;
 })();

@@ -1,4 +1,4 @@
-# Mappa selector/eventi → modulo/file (V.13.20_step 04)
+# Mappa selector/eventi → modulo/file (V.13.20_step 11)
 
 Questa mappa elenca **dove** vengono gestiti i principali eventi UI.
 
@@ -30,7 +30,9 @@ Questa mappa elenca **dove** vengono gestiti i principali eventi UI.
 | `#lm-year-select, #lm-only-paid, #lm-include-bollo` | `change` | `renderLMPage()` (solo forfettario) |
 | `#lm-refresh-btn` | `click` | `renderLMPage()` |
 | `#lm-save-tax-adjustments-btn` | `click` | salva `companyInfo.taxAdjustmentsByYear` per anno redditi e acconti anno successivo, poi ricalcola il prospetto LM/RR/PXX |
-| `#lm-f24-help-toggle` | Bootstrap collapse | apre/chiude la guida rapida per compilare i dati dichiarativi da F24/quadri commercialista |
+| `#lm-f24-help-toggle` | Bootstrap collapse | apre/chiude l’Help rapido F24 |
+| `#lm-f24-step-guide-btn` | Bootstrap `data-bs-toggle="modal"` | apre la guida estesa `#fiscalF24GuideModal`, senza cambio sezione |
+| `#fiscalF24GuideModal` | Bootstrap modal (statico in `index.html`) | mostra la procedura passo passo F24 luglio/novembre, chiusura con pulsante/ESC |
 
 ---
 
@@ -194,11 +196,13 @@ Questa mappa elenca **dove** vengono gestiti i principali eventi UI.
 
 | Selector | Evento | Azione |
 |---|---|---|
-| `#btn-new-project` | `click` | Reset form + eredita filtro commessa |
-| `#project-save-btn` | `click` | Salva progetto (code, endCustomer, etc.) |
 | `#project-default-product` | `change` | Eredita tariffa e tipo (Lavoro/Costo) dal servizio |
 | `#project-isLavoro, #project-isCosto` | `change` | Gestione flag mutuamente esclusivi |
 | `#projects-commessa-filter` | `change` | Filtra elenco progetti |
+| `#btn-new-project` | `click` | Apre nuovo progetto e propone Cliente finale da “Fatturo a” della commessa preselezionata |
+| `#project-commessa` | `change` | Propone Cliente finale dalla nuova commessa solo se vuoto/precedente default; non sovrascrive scelte manuali diverse |
+| `#project-endCustomer` | `change` (combo standard) | Scelta manuale libera; mantenuta nei successivi cambi commessa se differente dal vecchio “Fatturo a” |
+| `#project-save-btn` | `click` | Salva il Progetto e il Cliente finale confermato dall'utente |
 | `#projects-table-body` | `click` su `.btn-edit-project` | Carica dati in modal |
 | `#projects-table-body` | `click` su `.btn-delete-project` | Elimina progetto (se non ha worklog) |
 
@@ -248,3 +252,52 @@ Questa mappa elenca **dove** vengono gestiti i principali eventi UI.
 |---|---|---|
 | `#lm-use-acconti-imposta-carryover` | `click` | Copia 1790+1791 nel campo `#lm-dich-acconti-imposta` senza salvare automaticamente |
 | `#lm-use-inps-carryover` | `click` | Copia le rate PXX nel campo `#lm-dich-inps-versati-anno` senza salvare automaticamente |
+
+
+## V.13.20_step 06 — Nota XML RF19
+- Nessun selettore, handler o evento UI aggiunto o modificato.
+- In `InvoiceXMLMapper` il testo automatico `RiferimentoNormativo` per **solo Forfettario RF19** dipende dalla data documento; XML Ordinario invariato.
+
+
+## V.13.20_step 07 — Correzione lunghezza XML RF19
+- Non sono stati aggiunti o modificati selector, handler o eventi UI.
+- Modificato esclusivamente il testo `RiferimentoNormativo` RF19 dal 2027; XML Ordinario e logica di navigazione invariati.
+
+
+## Dashboard — V.13.20_step 09
+
+| Selector | Evento | Azione |
+|---|---|---|
+| `#dash-end-customer` | `change` | Seleziona cliente finale / Tutti / Senza cliente finale e ricalcola KPI e tabelle |
+| `#dash-mode` | `change` | Ricalcola vista Annuale/Mensile, mantiene il Cliente finale |
+| `#dash-year, #dash-month` | `change` | Ricalcola periodo conservando il filtro Cliente finale |
+| `#dash-refresh-btn` | `click` | Aggiorna tutte le aggregazioni read-only |
+
+Modulo handler: `js/features/dashboard/dashboard-module.js`. Renderer: `js/ui/dashboard-render.js`. Aggregazioni: `js/features/dashboard/dashboard-metrics.js`. Nessun evento di scrittura.
+
+## V.13.20_step 11 — Registro F24 guidato
+- Sidebar `data-target="registro-f24"` → navigation-module.js → `F24RegisterUI.render()`.
+- `F24Register` legge `companyInfo.f24Register` ed elabora record pagati per anno e tipo; UI salva su settings/companyInfo.
+- Riconciliazione esplicita aggiorna i campi riconosciuti in `taxAdjustmentsByYear` per **sostituzione**, mai somma. `tax-render.js` protegge i soli slot gestiti.
+- Il registro non legge né modifica acquisti, Fatture/XML, Timesheet, Ordinario o altri archivi.
+
+
+## V.13.20_step 12 — Eventi Forfettario
+
+- `#purchase-installments-enabled`: mostra/nasconde editor rate.
+- `#purchase-installment-add`, `#purchase-installments-tbody`: aggiunta, modifica importi/date, marcatura Pagata, cancellazione singola riga.
+- `#savePurchaseBtn` (solo RF19 con rate): verifica importi, scadenze e differenze; salva `purchases[].installments`, non più fatture.
+- `.btn-scad-toggle-installment`: cambia lo stato della sola rata in Scadenziario. Ordinario conserva `.btn-scad-toggle-purchase-status`.
+- `#purchase-xml-confirm-apply` (RF19): importa un XML italiano singolo nel modulo. `#purchase-xml-confirm-save` resta disponibile solo all'Ordinario.
+
+## V.13.20_step 13 — Evidenziazione modelli F24
+
+| Selector | Evento | Azione |
+|---|---|---|
+| `.f24-preset` (`data-season="jul"`/`nov`) | `click` esistente | Precompila lo stesso modello dello step 12 e aggiorna la sola evidenza visiva (`is-selected`, `aria-pressed`) |
+| `.f24-edit` | `click` esistente | Nella modifica evidenzia la stagione già associata al record, senza alterarne i dati |
+
+
+## V.13.20_step 14 — Elenco Documenti per data
+- Nessun nuovo selector o handler: `#invoice-year-filter`, `#invoice-customer-filter`, `#invoice-status-filter` e `#invoice-search-filter` continuano a richiamare `renderInvoicesTable()`.
+- `#invoices-table-body` cambia solo ordine delle righe (data decrescente, numero a pari data) e posizione delle celle Data/Numero. Azioni legate a `data-id` e posizione Stato invariata.

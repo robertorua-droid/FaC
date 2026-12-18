@@ -1,4 +1,60 @@
+# Gestionale Cloud – Professionisti (didattico)
+
+Questo progetto simula la gestione di un professionista e supporta due modalità **gestionali**:
+
+- **Ordinario** (IVA + acquisti/fornitori + registri IVA + simulazione redditi ordinario)
+- **Forfettario** (nessuna IVA a credito; acquisti gestionali di fatture italiane, scadenze e simulazione quadro LM)
+
+> Il rendering UI è in transizione: `js/ui/ui-render.js` resta l'orchestratore alto livello, mentre alcune aree sono già state estratte in moduli dedicati.
+
+---
+
+## Documentazione aggiornata
+La documentazione completa (manuale utente, guida laboratorio, workflow tecnico, etc.) è in:
+- `DOCUMENTAZIONE/00_INDICE.md`
+
+---
+
+## Novità V.13.20_step 14 — Elenco Documenti in ordine cronologico
+
+- **Ordinario e Forfettario**: in **Documenti Emessi → Elenco Documenti**, l'ordine predefinito è per **Data documento decrescente**, con **Numero** come secondo criterio solo a parità di data; prefissi diversi non anticipano più documenti vecchi.
+- Colonne invertite: **Tipo → Data → Numero → Cliente**; i restanti campi e pulsanti rimangono invariati.
+- I documenti con data mancante/non valida sono mostrati in fondo. Il renderer ordina una copia dell'elenco, senza modificare numeri, date, array originali, Firestore, XML, PDF, Fiscalità o stati.
+
+## Novità V.13.20_step 13 — Registro F24 più leggibile
+
+- **Modello estivo** e **Modello novembre** ora sono due opzioni ad alto contrasto, con sottotitoli, stato visivo selezionato e layout per mobile. Anche l'avviso informativo della sola pagina F24 è più leggibile nel tema scuro.
+- Solo presentazione del Registro F24: invariati dati, salvataggi, riconciliazione, formule fiscali, acquisti e regime Ordinario.
+
+## Novità V.13.20_step 12 — Acquisti gestionali forfettari e rate
+
+- Disponibili **Fornitori e Acquisti** anche nel Forfettario, solo per monitorare fatture italiane e pagamenti; registri e liquidazioni IVA rimangono esclusivi dell'Ordinario.
+- Import singolo XML italiano con verifica dei dati nel form prima del salvataggio; piano di pagamento rateale opzionale con rate e date individuali.
+- Scadenziario mostra le singole rate aperte, con possibilità di marcarle come pagate; la fattura assume lo stato *Parzialmente pagata* finché resta un residuo.
+- Esempio AICA: XML 289,99 € contro rate 290,00 € — conferma esplicita del centesimo di differenza; nessuna correzione silenziosa degli importi.
+- **Comportamento Ordinario invariato**: nessun piano rateale attivato, registri IVA e funzioni acquisti precedenti intatti. Nessuna modifica a Fiscalità LM/RR, F24, fatture emesse, Timesheet o servizi Firebase.
+- Guida: `DOCUMENTAZIONE/15_ACQUISTI_FORFETTARIO_RATE.md`.
+
+## Novità V.13.20_step 11 — Registro F24 guidato (solo Forfettario)
+
+- Nuova sezione **Fiscalità → Registro F24**: inserimento per modello estivo/novembre, righe con codici, anni, periodi PXX, importi a debito, scadenze, stato *Pagato / Da pagare*, modifica e cancellazione controllata.
+- **Riconciliazione esplicita prima di collegare la simulazione**: i versamenti già inseriti non vengono sommati una seconda volta; dopo conferma il Registro sostituisce i valori annuali gestiti e protegge questi campi nella vecchia schermata.
+- **LM35 non viene valorizzato automaticamente**: richiede verifica della deducibilità; non viene creato alcun bonifico o acquisto e non viene modificato il regime Ordinario.
+- Dati nel documento `companyInfo.f24Register`, compatibile con il backup JSON esistente; nessun import automatico/migrazione dei dati storici. Guida completa in `DOCUMENTAZIONE/14_REGISTRO_F24_GUIDATO.md`.
+- Test: `node tests/f24-register.node.test.cjs` e suite precedenti.
+
+## Novità V.13.20_step 10 — Progetti: Cliente finale precompilato
+
+- Nella modale **Nuovo Progetto**, il campo **Cliente finale** propone il cliente “Fatturo a” della **Commessa** selezionata; la proposta resta modificabile.
+- Cambiando Commessa, il Cliente finale segue il nuovo “Fatturo a” **solo se era vuoto o coincideva con il precedente**; una scelta manuale diversa rimane invariata.
+- In **Modifica Progetto**, l'apertura non aggiunge o riscrive il Cliente finale di progetti esistenti: il suggerimento scatta solo cambiando Commessa. Nessuna migrazione retroattiva.
+- Modifica confinata alla maschera Progetti; dati salvati solo al clic su **Salva**. Non cambiano fatture, XML, Timesheet, Dashboard, Fiscalità o schema Firestore. Test automatici `tests/projects-client-final-default.node.test.cjs`.
+
 ## Versione corrente
+- **V.13.20_step 12 — ACQUISTI_FORFETTARIO_SCADENZE_RATEALI**
+- **V.13.20_step 08 — FIX_FISCAL_EMPTY_VALUES_AND_F24_HELP**: in Fiscalità (solo Forfettario) i campi dichiarativi distinguono vuoto, zero esplicito e importo; guida F24 passo passo in finestra Bootstrap con esempi luglio/novembre, senza modifiche a formule fiscali, XML, Fatture o Timesheet.
+- **Correzione lunghezza RiferimentoNormativo RF19 – V.13.20_step 07**: dal 2027 XML forfettario usa una dicitura di 65 caratteri (entro il limite FatturaPA di 100); precedenti documenti, Ordinario e calcoli invariati.
+- **FatturaPA 2027 RF19 – V.13.20_step 06**: il Forfettario utilizza il richiamo normativo storico fino al 2026 e quello agli artt. 232-243 D.Lgs. 117/2026 (in particolare art. 234, c. 1, lett. a) per la non rivalsa IVA) dal 2027, in base alla data documento. Ordinario e logiche fiscali, rivalsa/scorporo, XML strutturale e dati persistiti invariati.
 - **Scorporo rivalsa e netto elenco documenti – V.13.20_step 05**: uniformato lo scorporo INPS sulle righe manuali, importate e modificate; nell’elenco documenti viene mostrato il netto da incassare.
 - **Riporto assistito acconti F24 – V.13.20_step 04**: nella pagina Fiscalità, quando l’anno selezionato contiene acconti F24 già registrati, FAC propone di copiarli esplicitamente nei campi “già versati” dell’anno, senza automatismi nascosti e senza rischio di doppio conteggio.
 - **Riquadro Versamenti stimati FAC – V.13.20_step 03**: riepilogo operativo dei versamenti stimati LM + RR/PXX, usando il modello annuale `taxAdjustmentsByYear`; mostra saldi, acconti, fonte stima/F24 e scadenze tipiche.
@@ -10,7 +66,7 @@
 - **Percentuali fiscali decimali – V.13.10_step 30**: i campi percentuali fiscali accettano valori decimali, in particolare INPS % forfettario (es. `26.07`), e i calcoli normalizzano anche la virgola italiana nei valori numerici.
 - **Filigrana BOZZA in stampa fattura – V.13.10_step 29**: le fatture salvate con stato **Bozza** mostrano una filigrana “BOZZA” solo in stampa/anteprima stampa; i documenti finalizzati non vengono modificati.
 
-V.13.20_step 05
+V.13.20_step 08
 
 - **Tema sidebar/menu – V.13.10_step 16**: il toggle Chiaro/Scuro ora cambia anche la sidebar di navigazione e la barra menu, non solo l'area contenuto principale; in Light Mode il menu usa sfondi e testi chiari, mentre in Dark Mode mantiene il look blu notte.
 - **Timesheet Ticket e CSV – V.13.10_step 15**: aggiunto campo opzionale **Ticket** nelle righe Timesheet; l’export CSV include ora sia **Ticket** sia **Note** nei formati dettaglio e raggruppati.
@@ -38,29 +94,26 @@ V.13.20_step 05
 - **Refactoring Fatture – Fase 3 hardening XML e submit (v12.40)**: aggiunti `InvoiceFormStateService` e `InvoiceSubmitService` per togliere altro peso a `invoices-form-module.js`, mentre `InvoiceXMLValidator` e `InvoiceXMLMapper` vengono irrigiditi sui casi delicati (nota di credito, anagrafica cliente PF/azienda, causale XML).
 - **Refactoring Fatture – Fase 3 continuazione cauta (v12.38)**: aggiunti `InvoiceValidationService`, `InvoiceLineService` e `InvoiceXMLValidator`. Il form fattura delega validazione, controllo duplicati, costruzione righe e payload di salvataggio, mentre l’export XML guadagna una pre-validazione dedicata senza cambiare il mapper del tracciato.
 - **UI Render Split – Fase 2A Rifinitura (v12.34)**: aggiunto `js/ui/ui-regime-helpers.js` per centralizzare helper UI del regime fiscale e del `companyInfo` corrente. `ui-render.js` usa ora step di orchestrazione più leggibili (`renderMasterDataArea`, `renderPurchasesArea`, `renderSalesArea`, `renderAnalysisArea`), mentre i moduli estratti della Fase 2A dipendono da helper condivisi invece di duplicare fallback e accessi diretti allo stato.
-# Gestionale Cloud – Professionisti (didattico)
 
-Questo progetto simula la gestione di un professionista e supporta due modalità **gestionali**:
+## Novità V.13.20_step 09 — Dashboard Cliente finale
 
-- **Ordinario** (IVA + acquisti/fornitori + registri IVA + simulazione redditi ordinario)
-- **Forfettario** (no IVA: semplifica UI e flussi; simulazione quadro LM)
+- Nuovo filtro **Cliente finale** (Tutti / cliente / Senza cliente finale) combinabile con Anno e Periodo Annuale/Mensile.
+- Quarto KPI **Ore da fatturare**, tabella di riepilogo ore CF per cliente finale e colonne fatturate/da fatturare nel dettaglio mensile/giornaliero.
+- Cliente finale deriva da `projects.endCustomerId`; nessuna attribuzione implicita a `commesse.billToCustomerId`. Le ore CF derivano da `minutesFinal` (con fallback a `minutes`).
+- Calcoli Dashboard solo in lettura, con test automatizzati; invariati XML, fatture, timesheet, Fiscalità, Firestore e altri moduli.
 
-> Il rendering UI è in transizione: `js/ui/ui-render.js` resta l'orchestratore alto livello, mentre alcune aree sono già state estratte in moduli dedicati.
+## Novità V.13.20_step 08 — Fiscalità annuale e Help F24
 
----
-
-## Documentazione aggiornata
-La documentazione completa (manuale utente, guida laboratorio, workflow tecnico, etc.) è in:
-- `DOCUMENTAZIONE/00_INDICE.md`
-
----
+- Solo **Forfettario**: campi dichiarativi annuali con semantica **vuoto / zero esplicito / importo**; corregge la precedente interpretazione del vuoto LM35 come zero dichiarato. I dati storici non sono riscritti.
+- Nuova finestra **Guida passo passo F24**, richiamabile direttamente da Fiscalità, con esempi di luglio e novembre; guida estesa in `DOCUMENTAZIONE/13_GUIDA_F24_PASSO_PASSO.md`.
+- Parsing degli importi validato prima del salvataggio; nessuna modifica a formule, fatture, XML, Timesheet, Ordinario o modello Firestore.
 
 ## Novità principali (versione ridisegnata)
 - **Refactoring Fatture – Fase 3 continuazione cauta (v12.38)**: introdotti `InvoiceValidationService`, `InvoiceLineService` e `InvoiceXMLValidator`. `InvoiceService` ora costruisce anche il payload persistito del documento, il form riduce validazione/duplicate-check/logica righe, e l’export XML verifica prima il contesto senza cambiare il mapper del tracciato.
 - **Tax Regime Policy (v12.31)**: fase 4 del refactoring. Aggiunti helper UI centralizzati nella policy (`getUiVisibility`), rimossi altri fallback legacy dai moduli residui e spostata `ui-render.js` su approccio capability/UI-visibility-first.
 - **Adozione estesa**: navigation usa `getCurrentCapabilities()`, il render iniziale usa capability-first anche per acquisti/fornitori/registri IVA, e i default prodotti/fatture riusano la policy invece di logiche duplicate.
 - **Fatture (v12.25)**: In Nuova/Modifica fattura la colonna **Descrizione** delle righe è editabile (anche righe importate da Timesheet).
-- **Gestione Dati (v12.23)**: In regime Forfettario è nascosta l’azione “Elimina Acquisti per Anno” (gli acquisti non sono gestiti).
+- **Gestione Dati (v12.23, storico)**: all'epoca Forfettario non gestiva acquisti. Dal V.13.20_step 12 sono disponibili gli acquisti gestionali, senza registri IVA.
 - **Dark mode (v12.24)**: Migliorato il contrasto dei pulsanti *outline* (es. `btn-outline-secondary`, `btn-outline-dark`) e dei bottoni `btn-dark` quando il tema è scuro.
 - **Prefisso import Timesheet (v12.22)**: (Solo Forfettario) in anagrafica cliente puoi impostare un prefisso per la descrizione delle righe create dall’import Timesheet in fattura (es. “Area di docenza”) oppure lasciarlo vuoto (nessun prefisso).
 - **Bollo & Forfettario UI (v12.21)**: In forfettario la sezione menu “Fatture di Acquisto” è nascosta. Aggiunto flag cliente “Bollo a carico dello studio” per non addebitarlo in fattura (totale invariato) ma indicarlo comunque nell’XML; il flag viene salvato sul documento e ha priorità rispetto all’anagrafica.

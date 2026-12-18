@@ -63,11 +63,11 @@
     },
 
     canManagePurchases(companyInfo) {
-      return this.isOrdinario(companyInfo);
+      return this.isOrdinario(companyInfo) || this.isForfettario(companyInfo);
     },
 
     canManageSuppliers(companyInfo) {
-      return this.isOrdinario(companyInfo);
+      return this.isOrdinario(companyInfo) || this.isForfettario(companyInfo);
     },
 
     canUseVatRegisters(companyInfo) {
@@ -83,7 +83,7 @@
     },
 
     shouldShowPurchaseDelete(companyInfo) {
-      return this.canManagePurchases(companyInfo);
+      return this.isOrdinario(companyInfo);
     },
 
     getCapabilities(companyInfo) {
@@ -93,8 +93,8 @@
         hasTaxRegime: regime === TAX_REGIME_FORFETTARIO || regime === TAX_REGIME_ORDINARIO,
         isForfettario: regime === TAX_REGIME_FORFETTARIO,
         isOrdinario: regime === TAX_REGIME_ORDINARIO,
-        canManagePurchases: regime === TAX_REGIME_ORDINARIO,
-        canManageSuppliers: regime === TAX_REGIME_ORDINARIO,
+        canManagePurchases: regime === TAX_REGIME_ORDINARIO || regime === TAX_REGIME_FORFETTARIO,
+        canManageSuppliers: regime === TAX_REGIME_ORDINARIO || regime === TAX_REGIME_FORFETTARIO,
         canUseVatRegisters: regime === TAX_REGIME_ORDINARIO,
         canUseLmSimulation: regime === TAX_REGIME_FORFETTARIO,
         canUseOrdinarioSimulation: regime === TAX_REGIME_ORDINARIO,

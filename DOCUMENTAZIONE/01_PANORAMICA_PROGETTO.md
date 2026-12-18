@@ -37,10 +37,10 @@ Dati per utente:
 - **Statistiche**: riepiloghi annuali
 - **Registri IVA** *(solo Ordinario)*
 - **Simulazioni fiscali**: Ordinario / LM
-- **Anagrafiche**: Clienti, Fornitori *(solo Ordinario)*, Servizi
+- **Anagrafiche**: Clienti, Fornitori *(Ordinario e Forfettario gestionale)*, Servizi
 - **Documenti**: Nuova Fattura, Nuova Nota Credito, Elenco Documenti
 - Le fatture in stato **Bozza** possono essere stampate con filigrana “BOZZA”, utile per distinguere copie non definitive.
-- **Acquisti** *(solo Ordinario)*: Nuovo Acquisto, Elenco Acquisti
+- **Acquisti**: Nuovo Acquisto, Elenco Acquisti (nel Forfettario solo gestione finanziaria di fatture italiane e rate, niente IVA a credito)
 - **Scadenziario**: incassi, pagamenti, scadenze IVA
 - **Commesse / Progetti / Timesheet** con export CSV/JSON integrato nella pagina Timesheet
 - **Impostazioni**: Azienda, Uso dati (stima), Gestione Dati
@@ -65,3 +65,8 @@ Il regime viene scelto in **Impostazioni → Azienda**.
 
 ### Nota fiscale UI
 I campi percentuali fiscali dell’anagrafica azienda supportano valori decimali, utili per aliquote contributive come `26.07`. La normalizzazione numerica accetta anche la virgola italiana nei calcoli.
+
+
+### Registro F24 guidato (Forfettario, step 11)
+- Il menu Fiscalità comprende **Registro F24**, distinto dalla Simulazione (LM). Il Registro conserva F24 pagati/da pagare e opzionalmente allinea i campi annuali dopo riconciliazione esplicita.
+- Campo dati opzionale nel documento `settings/companyInfo`: `f24Register`. Non è un sistema di pagamenti bancari né una dichiarazione fiscale.

@@ -280,6 +280,12 @@ function renderLMPage() {
         return;
     }
 
+    // Gli importi F24 collegati restano a sorgente unica, protetti dalla maschera manuale.
+    const f24Registry = (window.F24Register && window.F24Register.register(companyLM)) || { linked: false, managedSlots: [] };
+    const isF24Managed = (year, section, field) => !!(f24Registry.linked &&
+        f24Registry.managedSlots.includes([String(year), section, field].join('/')));
+    const f24LockAttr = (year, section, field) => isF24Managed(year, section, field) ? 'disabled title="Gestito da Registro F24"' : '';
+
     const yearVal = $('#lm-year-select').val() || String(new Date().getFullYear());
     const onlyPaid = $('#lm-only-paid').is(':checked');
     const includeBollo = $('#lm-include-bollo').is(':checked');
@@ -313,6 +319,16 @@ function renderLMPage() {
         const n = parseFloat(String(value).replace(',', '.'));
         return (!isFinite(n) || n === 0) ? '' : String(value);
     };
+    // I numeri 0 salvati esplicitamente devono restare visibili come "0".
+    // I null annuali invece indicano dati mancanti: input realmente vuoto.
+    const annualFieldValue = (bucket, section, key, fallback) => {
+        const row = bucket && bucket[section];
+        if (row && Object.prototype.hasOwnProperty.call(row, key)) {
+            const value = row[key];
+            return value === null || value === undefined || value === '' ? '' : escapeXML(String(value));
+        }
+        return escapeXML(numVal(fallback)); // compatibilita' con eventuali dati legacy
+    };
     const diffHtml = (sim, f24, hasF24) => {
         if (!hasF24) return '<span class="text-muted">—</span>';
         const d = (parseFloat(sim || 0) - parseFloat(f24 || 0));
@@ -340,7 +356,7 @@ function renderLMPage() {
     const carryoverAccontiInpsTotale = carryoverAccontoInps1 + carryoverAccontoInps2;
     const hasCarryoverAccontiImposta = carryoverAccontiImpostaTotale > 0;
     const hasCarryoverAccontiInps = carryoverAccontiInpsTotale > 0;
-    const hasCarryoverHint = !yearLocked && (hasCarryoverAccontiImposta || hasCarryoverAccontiInps);
+    const hasCarryoverHint = !yearLocked && !f24Registry.linked && (hasCarryoverAccontiImposta || hasCarryoverAccontiInps);
     const accontiImpostaAlreadyApplied = hasCarryoverAccontiImposta && Math.abs(safeFloat(params.accontiImpostaVersati) - carryoverAccontiImpostaTotale) < 0.005;
     const accontiInpsAlreadyApplied = hasCarryoverAccontiInps && Math.abs(safeFloat(params.inpsVersatiAnno) - carryoverAccontiInpsTotale) < 0.005;
 
@@ -467,7 +483,10 @@ function renderLMPage() {
           </div>
           <div class="d-flex gap-2 flex-wrap">
             <button class="btn btn-sm btn-outline-secondary" id="lm-f24-help-toggle" type="button" data-bs-toggle="collapse" data-bs-target="#lm-f24-help" aria-expanded="false" aria-controls="lm-f24-help">
-              <i class="fas fa-circle-question"></i> Help compilazione F24
+              <i class="fas fa-circle-question"></i> Help rapido F24
+            </button>
+            <button class="btn btn-sm btn-outline-info" id="lm-f24-step-guide-btn" type="button" data-bs-toggle="modal" data-bs-target="#fiscalF24GuideModal">
+              <i class="fas fa-book-open me-1"></i> Guida passo passo F24
             </button>
             <button class="btn btn-sm btn-outline-primary" id="lm-save-tax-adjustments-btn" type="button" ${yearLocked ? 'disabled' : ''}>
               <i class="fas fa-save"></i> Salva e ricalcola
@@ -475,6 +494,7 @@ function renderLMPage() {
           </div>
         </div>
         ${yearLockNote}
+        ${f24Registry.linked ? '<div class="alert alert-info py-2 small">I versamenti provenienti dal <b>Registro F24</b> sono protetti: per modificarli vai in <b>Fiscalità → Registro F24</b>. Gli altri dati dichiarativi restano modificabili.</div>' : ''}
         ${carryoverHintHtml}
 
         <div class="collapse" id="lm-f24-help">
@@ -500,20 +520,20 @@ function renderLMPage() {
               <div class="row g-2">
                 <div class="col-md-6">
                   <label class="form-label small mb-0">LM35 contributi deducibili versati (€)</label>
-                  <input class="form-control form-control-sm" id="lm-dich-contributi-deducibili" type="text" inputmode="decimal" value="${numVal(params.contributiDeducibiliVersati)}" ${disAttr}/>
-                  <div class="form-text">Se compilato, sostituisce la deduzione teorica INPS.</div>
+                  <input class="form-control form-control-sm" id="lm-dich-contributi-deducibili" type="text" inputmode="decimal" value="${annualFieldValue(incomeYearData, 'lm', 'contributiDeducibiliVersati', params.contributiDeducibiliVersati)}" ${disAttr}/>
+                  <div class="form-text">Vuoto = dato non noto (stima FAC); 0 = zero dichiarato; importo = dato LM35 verificato.</div>
                 </div>
                 <div class="col-md-6">
                   <label class="form-label small mb-0">Acconti imposta già versati (€)</label>
-                  <input class="form-control form-control-sm" id="lm-dich-acconti-imposta" type="text" inputmode="decimal" value="${numVal(params.accontiImpostaVersati)}" ${disAttr}/>
+                  <input class="form-control form-control-sm" id="lm-dich-acconti-imposta" type="text" inputmode="decimal" value="${annualFieldValue(incomeYearData, 'lm', 'accontiImpostaVersati', params.accontiImpostaVersati)}" ${f24LockAttr(yearNum, 'lm', 'accontiImpostaVersati')} ${disAttr}/>
                 </div>
                 <div class="col-md-6">
                   <label class="form-label small mb-0">Crediti/compensazioni imposta (€)</label>
-                  <input class="form-control form-control-sm" id="lm-dich-crediti-imposta" type="text" inputmode="decimal" value="${numVal(params.creditiImposta)}" ${disAttr}/>
+                  <input class="form-control form-control-sm" id="lm-dich-crediti-imposta" type="text" inputmode="decimal" value="${annualFieldValue(incomeYearData, 'lm', 'creditiImposta', params.creditiImposta)}" ${disAttr}/>
                 </div>
                 <div class="col-md-6">
                   <label class="form-label small mb-0">Saldo F24 imposta 1792 (€)</label>
-                  <input class="form-control form-control-sm" id="lm-dich-saldo-imposta-f24" type="text" inputmode="decimal" value="${numVal(params.saldoImpostaF24)}" ${disAttr}/>
+                  <input class="form-control form-control-sm" id="lm-dich-saldo-imposta-f24" type="text" inputmode="decimal" value="${annualFieldValue(incomeYearData, 'lm', 'saldoF24', params.saldoImpostaF24)}" ${f24LockAttr(yearNum, 'lm', 'saldoF24')} ${disAttr}/>
                   <div class="form-text">Opzionale: solo confronto con commercialista.</div>
                 </div>
               </div>
@@ -526,12 +546,12 @@ function renderLMPage() {
               <div class="row g-2">
                 <div class="col-md-6">
                   <label class="form-label small mb-0">Contributi RR/PXX già versati per l’anno (€)</label>
-                  <input class="form-control form-control-sm" id="lm-dich-inps-versati-anno" type="text" inputmode="decimal" value="${numVal(params.inpsVersatiAnno)}" ${disAttr}/>
+                  <input class="form-control form-control-sm" id="lm-dich-inps-versati-anno" type="text" inputmode="decimal" value="${annualFieldValue(incomeYearData, 'inps', 'versatiAnno', params.inpsVersatiAnno)}" ${f24LockAttr(yearNum, 'inps', 'versatiAnno')} ${disAttr}/>
                   <div class="form-text">Riduce il saldo RR/PXX stimato.</div>
                 </div>
                 <div class="col-md-6">
                   <label class="form-label small mb-0">Saldo F24 PXX anno redditi (€)</label>
-                  <input class="form-control form-control-sm" id="lm-dich-inps-saldo-f24" type="text" inputmode="decimal" value="${numVal(params.inpsSaldoF24)}" ${disAttr}/>
+                  <input class="form-control form-control-sm" id="lm-dich-inps-saldo-f24" type="text" inputmode="decimal" value="${annualFieldValue(incomeYearData, 'inps', 'saldoF24', params.inpsSaldoF24)}" ${f24LockAttr(yearNum, 'inps', 'saldoF24')} ${disAttr}/>
                   <div class="form-text">Opzionale: importo indicato dal commercialista.</div>
                 </div>
                 <div class="col-12">
@@ -549,19 +569,19 @@ function renderLMPage() {
           <div class="row g-2">
             <div class="col-md-3">
               <label class="form-label small mb-0">1790 acconto imposta 1ª rata (€)</label>
-              <input class="form-control form-control-sm" id="lm-dich-acconto-imposta-next-1" type="text" inputmode="decimal" value="${numVal(params.accontoImpostaAnnoSuccessivo1F24)}" ${disAttr}/>
+              <input class="form-control form-control-sm" id="lm-dich-acconto-imposta-next-1" type="text" inputmode="decimal" value="${annualFieldValue(adj.nextYearData, 'lm', 'acconto1F24', params.accontoImpostaAnnoSuccessivo1F24)}" ${f24LockAttr(nextYear, 'lm', 'acconto1F24')} ${disAttr}/>
             </div>
             <div class="col-md-3">
               <label class="form-label small mb-0">1791 acconto imposta 2ª rata (€)</label>
-              <input class="form-control form-control-sm" id="lm-dich-acconto-imposta-next-2" type="text" inputmode="decimal" value="${numVal(params.accontoImpostaAnnoSuccessivo2F24)}" ${disAttr}/>
+              <input class="form-control form-control-sm" id="lm-dich-acconto-imposta-next-2" type="text" inputmode="decimal" value="${annualFieldValue(adj.nextYearData, 'lm', 'acconto2F24', params.accontoImpostaAnnoSuccessivo2F24)}" ${f24LockAttr(nextYear, 'lm', 'acconto2F24')} ${disAttr}/>
             </div>
             <div class="col-md-3">
               <label class="form-label small mb-0">PXX acconto INPS 1ª rata (€)</label>
-              <input class="form-control form-control-sm" id="lm-dich-acconto-inps-next-1" type="text" inputmode="decimal" value="${numVal(params.accontoInpsAnnoSuccessivo1F24)}" ${disAttr}/>
+              <input class="form-control form-control-sm" id="lm-dich-acconto-inps-next-1" type="text" inputmode="decimal" value="${annualFieldValue(adj.nextYearData, 'inps', 'acconto1F24', params.accontoInpsAnnoSuccessivo1F24)}" ${f24LockAttr(nextYear, 'inps', 'acconto1F24')} ${disAttr}/>
             </div>
             <div class="col-md-3">
               <label class="form-label small mb-0">PXX acconto INPS 2ª rata (€)</label>
-              <input class="form-control form-control-sm" id="lm-dich-acconto-inps-next-2" type="text" inputmode="decimal" value="${numVal(params.accontoInpsAnnoSuccessivo2F24)}" ${disAttr}/>
+              <input class="form-control form-control-sm" id="lm-dich-acconto-inps-next-2" type="text" inputmode="decimal" value="${annualFieldValue(adj.nextYearData, 'inps', 'acconto2F24', params.accontoInpsAnnoSuccessivo2F24)}" ${f24LockAttr(nextYear, 'inps', 'acconto2F24')} ${disAttr}/>
             </div>
             <div class="col-12">
               <label class="form-label small mb-0">Note acconti ${nextYear}</label>
@@ -777,22 +797,44 @@ function renderLMPage() {
             return;
         }
 
-        const parseMoney = (selector) => {
-            let raw = String($(selector).val() || '').trim();
-            if (!raw) return 0;
-            raw = raw.replace(/\s/g, '');
-            if (raw.indexOf(',') >= 0) {
-                raw = raw.replace(/\./g, '').replace(',', '.');
-            }
-            const n = parseFloat(raw);
-            return isNaN(n) ? 0 : n;
+        // Un campo non compilato e' null, NON zero. Valida tutto prima del salvataggio.
+        const selectors = {
+            lmDed: '#lm-dich-contributi-deducibili',
+            lmAcconti: '#lm-dich-acconti-imposta',
+            lmCrediti: '#lm-dich-crediti-imposta',
+            lmSaldo: '#lm-dich-saldo-imposta-f24',
+            inpsVersati: '#lm-dich-inps-versati-anno',
+            inpsSaldo: '#lm-dich-inps-saldo-f24',
+            lmA1: '#lm-dich-acconto-imposta-next-1',
+            lmA2: '#lm-dich-acconto-imposta-next-2',
+            inpsA1: '#lm-dich-acconto-inps-next-1',
+            inpsA2: '#lm-dich-acconto-inps-next-2'
         };
+        const parsed = {};
+        for (const [key, selector] of Object.entries(selectors)) {
+            try {
+                parsed[key] = ForfettarioCalc.parseManualFiscalAmount($(selector).val());
+            } catch (error) {
+                alert('Controlla il campo fiscale evidenziato: ' + error.message);
+                $(selector).trigger('focus');
+                return; // nessun salvataggio parziale su Firestore
+            }
+        }
 
         const yKey = String(yearNum);
         const nextKey = String(nextYear);
         const previousByYear = (c.taxAdjustmentsByYear && typeof c.taxAdjustmentsByYear === 'object') ? c.taxAdjustmentsByYear : {};
         const currentYearData = previousByYear[yKey] && typeof previousByYear[yKey] === 'object' ? previousByYear[yKey] : {};
         const nextYearData = previousByYear[nextKey] && typeof previousByYear[nextKey] === 'object' ? previousByYear[nextKey] : {};
+
+        // Un campo derivato dal Registro F24 non può essere riscritto dalla vecchia UI,
+        // neppure se un controllo disabilitato venisse modificato via script.
+        const protectedValue = (year, section, field, proposed) => {
+            if (!isF24Managed(year, section, field)) return proposed;
+            const y = previousByYear[String(year)] || {};
+            const sect = y[section] || {};
+            return Object.prototype.hasOwnProperty.call(sect, field) ? sect[field] : null;
+        };
 
         const patch = {
             taxAdjustmentsByYear: {
@@ -801,15 +843,15 @@ function renderLMPage() {
                     ...currentYearData,
                     lm: {
                         ...(currentYearData.lm || {}),
-                        contributiDeducibiliVersati: parseMoney('#lm-dich-contributi-deducibili'),
-                        accontiImpostaVersati: parseMoney('#lm-dich-acconti-imposta'),
-                        creditiImposta: parseMoney('#lm-dich-crediti-imposta'),
-                        saldoF24: parseMoney('#lm-dich-saldo-imposta-f24')
+                        contributiDeducibiliVersati: parsed.lmDed,
+                        accontiImpostaVersati: protectedValue(yearNum, 'lm', 'accontiImpostaVersati', parsed.lmAcconti),
+                        creditiImposta: parsed.lmCrediti,
+                        saldoF24: protectedValue(yearNum, 'lm', 'saldoF24', parsed.lmSaldo)
                     },
                     inps: {
                         ...(currentYearData.inps || {}),
-                        versatiAnno: parseMoney('#lm-dich-inps-versati-anno'),
-                        saldoF24: parseMoney('#lm-dich-inps-saldo-f24')
+                        versatiAnno: protectedValue(yearNum, 'inps', 'versatiAnno', parsed.inpsVersati),
+                        saldoF24: protectedValue(yearNum, 'inps', 'saldoF24', parsed.inpsSaldo)
                     },
                     notes: String($('#lm-dich-income-notes').val() || '').trim()
                 },
@@ -817,13 +859,13 @@ function renderLMPage() {
                     ...nextYearData,
                     lm: {
                         ...(nextYearData.lm || {}),
-                        acconto1F24: parseMoney('#lm-dich-acconto-imposta-next-1'),
-                        acconto2F24: parseMoney('#lm-dich-acconto-imposta-next-2')
+                        acconto1F24: protectedValue(nextYear, 'lm', 'acconto1F24', parsed.lmA1),
+                        acconto2F24: protectedValue(nextYear, 'lm', 'acconto2F24', parsed.lmA2)
                     },
                     inps: {
                         ...(nextYearData.inps || {}),
-                        acconto1F24: parseMoney('#lm-dich-acconto-inps-next-1'),
-                        acconto2F24: parseMoney('#lm-dich-acconto-inps-next-2')
+                        acconto1F24: protectedValue(nextYear, 'inps', 'acconto1F24', parsed.inpsA1),
+                        acconto2F24: protectedValue(nextYear, 'inps', 'acconto2F24', parsed.inpsA2)
                     },
                     sourceIncomeYear: yKey,
                     notes: String($('#lm-dich-next-notes').val() || '').trim()

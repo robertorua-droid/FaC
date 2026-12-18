@@ -39,6 +39,7 @@ function updateCompanyUI() {
     const $documentExportsLink = $('#menu-esportazioni-documenti').length ? $('#menu-esportazioni-documenti') : $('.sidebar .nav-link[data-target="esportazioni-documenti"]');
 
     _toggleMenuItem($lmLink, regimeUi.showLmMenu);
+    _toggleMenuItem($('#menu-registro-f24'), regimeCapabilities.isForfettario);
     _toggleMenuItem($ordLink, regimeUi.showOrdinarioMenu);
     _toggleMenuItem($ivaLink, regimeCapabilities.canUseVatRegisters);
     _toggleMenuItem($fornLink, regimeUi.showSuppliersMenu);
@@ -48,12 +49,16 @@ function updateCompanyUI() {
     _toggleMenuItem($documentExportsLink, regimeCapabilities.isForfettario);
 
     $('#section-acquisti').toggleClass('d-none', !regimeCapabilities.canManagePurchases);
+    $('#purchase-xml-file').prop('multiple', !regimeCapabilities.isForfettario);
     _toggleBlockWithInputs($('#delete-purchases-year-block'), regimeUi.showPurchaseDelete);
 
     const scadenziarioVisibility = regimeUi.scadenziario || { showPurchasePayments: false, showVatDeadlines: false };
     _toggleScadenziarioFilter($('#scad-show-pagamenti'), scadenziarioVisibility.showPurchasePayments);
     _toggleScadenziarioFilter($('#scad-show-iva'), scadenziarioVisibility.showVatDeadlines);
     _toggleScadenziarioFilter($('#scad-show-iva-crediti'), scadenziarioVisibility.showVatDeadlines);
+    $('#scadenziario > p.text-muted').first().text(regimeCapabilities.isForfettario
+      ? 'Incassi delle fatture emesse e scadenze delle fatture professionali ricevute, anche rateali. Nessun registro IVA.'
+      : 'Incassi fatture, pagamenti acquisti e scadenze IVA (mensile/trimestrale da Anagrafica Azienda).');
 
     $('#tax-simulation-section').toggleClass('d-none', !regimeCapabilities.isForfettario);
     if (!regimeCapabilities.isForfettario) $('#tax-simulation-container').empty();

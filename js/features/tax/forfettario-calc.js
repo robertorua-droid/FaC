@@ -39,6 +39,21 @@
     return isNaN(n) ? 0 : n;
   }
 
+  // Solo per i campi dichiarativi immessi a mano: null = lasciato vuoto,
+  // 0 = zero intenzionalmente dichiarato. Non cambia la lettura delle fatture.
+  function parseManualFiscalAmount(input) {
+    if (input === null || input === undefined || String(input).trim() === '') return null;
+    var raw = String(input).trim().replace(/[\s\u00a0\u202f€]/g, '');
+    // Formati supportati: 1513.52, 1513,52, 1.513,52, 0.
+    if (!/^(?:\d+(?:[.,]\d{1,2})?|\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?)$/.test(raw)) {
+      throw new Error('Importo non valido: ' + String(input));
+    }
+    if (raw.indexOf(',') >= 0) raw = raw.replace(/\./g, '').replace(',', '.');
+    var value = Number(raw);
+    if (!isFinite(value) || value < 0) throw new Error('Importo non valido: ' + String(input));
+    return value;
+  }
+
   function safeObj(o) {
     return (o && typeof o === "object" && !Array.isArray(o)) ? o : {};
   }
@@ -108,10 +123,17 @@
 
   function getFiscalYearNumber(companyInfo, year, section, field) {
     var y = parseYear(year);
-    if (y === null) return { value: 0, found: false };
-    var value = getNested(safeObj(companyInfo && companyInfo.taxAdjustmentsByYear), [String(y), section, field]);
-    if (hasMeaningfulValue(value)) return { value: safeFloat(value), found: true };
-    return { value: 0, found: false };
+    if (y === null) return { value: 0, found: false, specified: false };
+    var yearBucket = getFiscalYearBucket(companyInfo, y);
+    var sectionData = safeObj(yearBucket[section]);
+    // Un null annuale significa "non inserito" e deve bloccare eventuali fallback legacy:
+    // non puo' diventare per errore un valore manuale 0 o recuperare un vecchio importo.
+    if (hasOwn(sectionData, field)) {
+      var value = sectionData[field];
+      if (hasMeaningfulValue(value)) return { value: safeFloat(value), found: true, specified: true };
+      return { value: 0, found: false, specified: true };
+    }
+    return { value: 0, found: false, specified: false };
   }
 
   // Reads a numeric value stored "per anno" inside legacy companyInfo maps like:
@@ -146,7 +168,7 @@
 
   function getYearNumberWithFallback(companyInfo, year, section, field, legacyMapField, legacyField, useLegacyForCurrentYear) {
     var nested = getFiscalYearNumber(companyInfo, year, section, field);
-    if (nested.found) return nested;
+    if (nested.specified || nested.found) return nested;
 
     if (legacyMapField || legacyField) {
       var legacy = getYearMapNumber(companyInfo, legacyMapField, year, legacyField, useLegacyForCurrentYear);
@@ -551,6 +573,7 @@
   // -----------------------------
   return {
     safeFloat: safeFloat,
+    parseManualFiscalAmount: parseManualFiscalAmount,
     yearFromISODate: yearFromISODate,
     listAvailableYears: listAvailableYears,
     getFiscalYearBucket: getFiscalYearBucket,

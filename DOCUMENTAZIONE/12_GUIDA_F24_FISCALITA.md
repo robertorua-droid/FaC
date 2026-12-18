@@ -28,7 +28,7 @@ Percorso:
 **Fiscalità → Simulazione Fiscale (Quadro LM + Quadro RR/PXX)**
 
 1. Seleziona un anno specifico nel campo **Anno**.
-2. Apri, se serve, il pulsante **Help compilazione F24**.
+2. Apri, se serve, **Help rapido F24** oppure **Guida passo passo F24** (finestra Bootstrap separata). La guida estesa è anche nel documento [13_GUIDA_F24_PASSO_PASSO.md](./13_GUIDA_F24_PASSO_PASSO.md).
 3. Compila il blocco **Dati dichiarativi annuali**.
 4. Premi **Salva e ricalcola**.
 
@@ -79,7 +79,7 @@ Il campo più importante è il **periodo di riferimento**:
 | **PXX acconto INPS 1ª rata** | F24, riga PXX anno successivo, scadenza estiva | Prima rata di acconto INPS dell’anno successivo. |
 | **PXX acconto INPS 2ª rata** | F24/riepilogo commercialista, scadenza novembre | Seconda rata di acconto INPS dell’anno successivo. |
 
-Se il commercialista non ti fornisce il valore “contributi già versati per l’anno”, puoi usarlo solo come dato ricostruito:
+Se il commercialista non ti fornisce il valore “contributi già versati per l’anno”, **non inserire come dato documentato una differenza ricostruita dalla simulazione**. Puoi calcolare una differenza indicativa a fini di confronto, ma i campi annuali vanno compilati con valori verificati. La formula puramente orientativa è:
 
 **Contributi INPS stimati FAC − Saldo F24 PXX anno redditi**
 
@@ -173,3 +173,16 @@ L’inserimento dei dati dichiarativi annuali non modifica:
 - regime ordinario.
 
 Serve solo a migliorare il confronto della pagina **Fiscalità** con F24, Quadro LM e Quadro RR/prospetto INPS del commercialista.
+
+
+## Step 08 — Campi vuoti, zero esplicito e guida estesa
+
+- Campo annuale **vuoto**: viene memorizzato come dato non inserito (`null`), non come `0`. LM35 torna alla deduzione teorica in assenza di un dato manuale.
+- Campo contenente **0**: il valore zero è intenzionale e resta visibile dopo il salvataggio.
+- Valori manuali preesistenti non vengono cancellati automaticamente; sono modificati solo quando l’utente li salva.
+- Gli importi non validi impediscono il salvataggio dell’intero modulo: niente salvataggi parziali.
+- Per la procedura completa estate/novembre, apri **Guida passo passo F24** nella pagina Fiscalità o leggi [13_GUIDA_F24_PASSO_PASSO.md](./13_GUIDA_F24_PASSO_PASSO.md).
+
+
+## Novità V.13.20_step 11: preferire il Registro F24
+Per saldi e acconti dei modelli F24 ora è disponibile **Fiscalità → Registro F24**. Inserisci il modello una volta con righe, anno e stato di pagamento. Prima di attivare l'aggiornamento della simulazione occorre **riconciliare** con gli importi già salvati: il Registro li sostituisce, senza addizionarli. I campi fiscali non gestiti (LM35, crediti) restano manuali. [Guida Registro F24](./14_REGISTRO_F24_GUIDATO.md).

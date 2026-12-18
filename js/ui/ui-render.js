@@ -217,13 +217,36 @@ function getInvoiceFilterYear() {
     return $('#invoice-year-filter').val() || 'all';
 }
 
+// Solo Elenco Documenti: non altera date, numerazione né dati salvati.
+// Le date valide sono ISO (AAAA-MM-GG), come quelle memorizzate da FAC;
+// date assenti o non valide vengono poste in fondo all'elenco.
+function invoiceListDateKey(value) {
+    const raw = String(value || '').trim().slice(0, 10);
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
+    if (!match) return '';
+    const year = Number(match[1]);
+    const month = Number(match[2]);
+    const day = Number(match[3]);
+    const parsed = new Date(Date.UTC(year, month - 1, day));
+    if (parsed.getUTCFullYear() !== year || parsed.getUTCMonth() !== month - 1 || parsed.getUTCDate() !== day) return '';
+    return raw;
+}
+
+function compareInvoicesForList(a, b) {
+    const dateA = invoiceListDateKey(a && a.date);
+    const dateB = invoiceListDateKey(b && b.date);
+    if (dateA !== dateB) return dateA < dateB ? 1 : -1;
+    return String((b && b.number) || '').localeCompare(
+        String((a && a.number) || ''), 'it', { numeric: true, sensitivity: 'base' }
+    );
+}
+
 function renderInvoicesTable() {
     const table = $('#invoices-table-body').empty();
 
-    // Tutte le fatture ordinate per numero (come prima)
-    const allInvoices = getData('invoices').sort(
-        (a, b) => (b.number || '').localeCompare(a.number || '')
-    );
+    // Vista cronologica (entrambi i regimi): data documento decrescente,
+    // numero come secondo criterio. Non riordinare l'array persistito in memoria.
+    const allInvoices = (getData('invoices') || []).slice().sort(compareInvoicesForList);
 
     // Legge il filtro anno (se esiste la select)
     const yearSelect = $('#invoice-year-filter');
@@ -361,8 +384,8 @@ function renderInvoicesTable() {
         table.append(`
             <tr class="${isDraft ? 'table-secondary' : (lockEditDelete ? 'table-light text-muted' : '')}">
                 <td>${badge}</td>
-                <td class="fw-bold">${inv.number}</td>
                 <td>${formatDateForDisplay(inv.date)}</td>
+                <td class="fw-bold">${inv.number}</td>
                 <td>${c.name}</td>
                 <td class="text-end">€ ${total}</td>
                 <td class="text-end small">${formatDateForDisplay(inv.dataScadenza)}</td>
@@ -404,8 +427,8 @@ function populateDropdowns() {
             .empty()
             .append('<option value="">Seleziona...</option>');
 
-        // In forfettario non gestiamo fornitori/acquisti: evito di popolare la combo
-        if (!isForfettario) {
+        // Step 12: Forfettario può utilizzare l'anagrafica fornitori solo a fini gestionali.
+        if (getTaxRegimeCapabilities(companyInfoPurch).canManageSuppliers) {
             $supSel.append(
                 getData('suppliers').map(s =>
                     `<option value="${s.id}">${s.name}</option>`

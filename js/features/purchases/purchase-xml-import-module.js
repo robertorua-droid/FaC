@@ -70,12 +70,32 @@
     try { $('#purchase-xml-confirm-modal').modal('hide'); } catch (e) { /* no-op */ }
   }
 
+function isForfettarioImport() {
+  return !!(window.TaxRegimePolicy && window.TaxRegimePolicy.isForfettario(
+    (typeof getData === 'function' && getData('companyInfo')) || {}));
+}
+function verifyForfettarioXml(parsed) {
+  if (!isForfettarioImport()) return;
+  const nation = String(parsed && parsed.supplier && parsed.supplier.nazione || '').trim().toUpperCase();
+  if (nation !== 'IT' && nation !== 'ITALIA') throw new Error('Il modulo Forfettario accetta soltanto fatture di fornitori italiani.');
+  const type = String(parsed && parsed.doc && parsed.doc.documentType || 'TD01').toUpperCase();
+  // Il perimetro non comprende reverse charge, autofatture o acquisti esteri.
+  if (!['TD01', 'TD04'].includes(type)) throw new Error('Tipo documento non gestito in questo modulo semplificato: ' + type);
+  const lines = Array.isArray(parsed && parsed.lines) ? parsed.lines : [];
+  if (lines.some(l => /^N6(?:\.|$)/.test(String(l.natura || '').toUpperCase()))) {
+    throw new Error('La fattura contiene natura N6 (reverse charge), non supportata nel percorso Forfettario.');
+  }
+}
+
 function setConfirmModalMode(mode, count) {
   // mode: 'single' | 'multi'
   const isMulti = mode === 'multi';
   $('#purchase-xml-confirm-apply').toggle(!isMulti);
   const label = isMulti ? ('Importa e salva (' + (count || 0) + ')') : 'Importa e salva';
-  $('#purchase-xml-confirm-save').text(label).show();
+  $('#purchase-xml-confirm-save').text(label).toggle(!isForfettarioImport());
+  // Nel Forfettario l'utente deve verificare il piano rateale nel modulo,
+  // prima del salvataggio: niente importazione diretta o multipla.
+  if (isForfettarioImport()) $('#purchase-xml-confirm-apply').show();
 }
 
 function setupRecipientConfirmGate() {
@@ -596,6 +616,7 @@ const codiceDestinatario = safeText(textOf(datiTrasmissione, 'CodiceDestinatario
     return {
       supplier,
       doc: {
+        documentType: textOf(dgd, 'TipoDocumento') || 'TD01',
         number: docNumber,
         date: docDate,
         refDate: refDate || docDate,
@@ -748,7 +769,11 @@ try {
 } catch(e) { /* no-op */ }
 
     // Righe: uso il flusso nativo (compilo input e click su "Aggiungi riga")
-    const lines = Array.isArray(parsed.lines) ? parsed.lines : [];
+    const lines = Array.isArray(parsed.lines) ? parsed.lines.slice() : [];
+    if (isForfettarioImport() && parsed && parsed.doc && Number(parsed.doc.bolloNum) > 0) {
+      const hasBollo = lines.some(l => String(l.description || '').toLowerCase().includes('bollo'));
+      if (!hasBollo) lines.push({ description: 'Imposta di bollo', qty: 1, price: Number(parsed.doc.bolloNum), iva: 0, natura: 'N2.2' });
+    }
     if (!lines.length) {
       setStatus('XML letto ma nessuna riga documento trovata.', true);
       alert('Attenzione: XML letto ma non sono state trovate righe documento.');
@@ -794,6 +819,7 @@ try {
     setStatus('Lettura XML...', false);
     const xmlText = await file.text();
     const parsed = parseXmlFatturaPA(xmlText);
+    verifyForfettarioXml(parsed);
 
     const lines = Array.isArray(parsed.lines) ? parsed.lines : [];
     if (!lines.length) {
@@ -815,6 +841,7 @@ try {
 
 
   async function prepareMultiImportWithConfirm(files) {
+    if (isForfettarioImport()) throw new Error('Nel Forfettario importa un solo file XML per volta.');
     if (!files || !files.length) return;
     if (!currentUser) {
       alert('Utente non autenticato. Effettua il login prima di importare un XML.');
@@ -964,6 +991,7 @@ ${infoAlert}
   }
 
   async function saveParsedAsPurchase(file, parsed, options) {
+    if (isForfettarioImport()) throw new Error('Usa Applica al modulo e Salva Acquisto per il Forfettario.');
     options = options || {};
     if (!file || !parsed) return null;
 
@@ -1085,6 +1113,10 @@ $(document)
     hideConfirmModal();
 
     try {
+      if (isForfettarioImport()) {
+        alert('Nel Forfettario usa Applica al modulo, poi controlla rate e premi Salva Acquisto.');
+        return;
+      }
       if (multi && multi.items && multi.items.length) {
         await saveMultiPurchases(multi.items);
         return;

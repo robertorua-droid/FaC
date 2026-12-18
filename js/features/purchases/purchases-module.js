@@ -40,11 +40,25 @@
             .replace(/'/g, '&#39;');
     }
 
+    function isForfettarioPurchases() {
+        return !!(window.TaxRegimePolicy && window.TaxRegimePolicy.isForfettario(
+            (typeof getData === 'function' && getData('companyInfo')) || {}));
+    }
+
+    function summarizePurchase(p) {
+        return isForfettarioPurchases() && window.ForfettarioPurchasePlan && p && p.installments && p.installments.length
+            ? window.ForfettarioPurchasePlan.summarize(p.installments, p.totaleDocumento ?? p.total) : null;
+    }
+
     function getNormalizedPurchases() {
         const purchases = (typeof window.getData === 'function') ? (window.getData('purchases') || []) : [];
         if (!Array.isArray(purchases)) return [];
         if (window.DomainNormalizers && typeof window.DomainNormalizers.normalizePurchaseInfo === 'function') {
-            return purchases.map(function (p) { return window.DomainNormalizers.normalizePurchaseInfo(p); });
+            return purchases.map(function (p) {
+                const norm = window.DomainNormalizers.normalizePurchaseInfo(p);
+                return isForfettarioPurchases() && window.ForfettarioPurchasePlan
+                    ? window.ForfettarioPurchasePlan.withStatus(norm) : norm;
+            });
         }
         if (typeof window.normalizePurchaseInfo === 'function') {
             return purchases.map(function (p) { return window.normalizePurchaseInfo(p); });
@@ -102,11 +116,14 @@
             const total = parseFloat(p.totaleDocumento ?? p.total ?? 0) || 0;
             const impon = parseFloat(p.imponibile ?? 0) || 0;
             const iva = parseFloat(p.ivaTotale ?? p.ivaTot ?? 0) || 0;
-            const status = p.status || 'Da Pagare';
+            const summary = summarizePurchase(p);
+            const status = summary ? summary.status : (p.status || 'Da Pagare');
             const isPaid = (status === 'Pagata' || status === 'Pagato');
             const statusBadge = isPaid
                 ? '<span class="badge bg-success">Pagata</span>'
-                : '<span class="badge bg-warning text-dark">Da Pagare</span>';
+                : (status === 'Parzialmente pagata'
+                    ? '<span class="badge bg-info text-dark">Parzialmente pagata</span>'
+                    : '<span class="badge bg-warning text-dark">Da Pagare</span>');
 
             let rows = '';
             (Array.isArray(p.lines) ? p.lines : []).forEach(l => {
@@ -148,7 +165,18 @@
                 + '  <div class="fs-5 mt-1">Totale Documento: <strong>€ ' + total.toFixed(2) + '</strong></div>'
                 + '</div>';
 
-            $('#purchase-detail-content').html(html);
+            let detailHtml = html;
+            if (summary) {
+                const rateRows = p.installments.map(function (rt, i) {
+                    return '<tr><td>' + (i + 1) + '</td><td>' + _esc(rt.dueDate) + '</td><td class="text-end">€ ' + Number(rt.amount).toFixed(2)
+                        + '</td><td>' + (rt.paid ? 'Pagata' : 'Da pagare') + '</td></tr>';
+                }).join('');
+                detailHtml += '<h6 class="mt-3">Piano rateale (Forfettario)</h6>'
+                    + '<div class="small mb-2">Versato: € ' + summary.paid.toFixed(2) + ' · Residuo rate: € ' + summary.open.toFixed(2) + '</div>'
+                    + '<table class="table table-sm"><thead><tr><th>Rata</th><th>Scadenza</th><th class="text-end">Importo</th><th>Stato</th></tr></thead><tbody>'
+                    + rateRows + '</tbody></table>';
+            }
+            $('#purchase-detail-content').html(detailHtml);
             $('#purchase-detail-edit-btn').attr('data-id', String(p.id));
 
             if (window.bootstrap && bootstrap.Modal) {
@@ -236,8 +264,9 @@
         $select.append(`<option value="all">Tutti</option>`);
         $select.append(`<option value="Da Pagare">Da Pagare</option>`);
         $select.append(`<option value="Pagata">Pagata</option>`);
+        if (isForfettarioPurchases()) $select.append(`<option value="Parzialmente pagata">Parzialmente pagata</option>`);
 
-        if (prev && (prev === 'all' || prev === 'Da Pagare' || prev === 'Pagata')) $select.val(prev);
+        if (prev && (prev === 'all' || prev === 'Da Pagare' || prev === 'Pagata' || (isForfettarioPurchases() && prev === 'Parzialmente pagata'))) $select.val(prev);
         else $select.val('all');
     };
 
@@ -299,7 +328,8 @@
 
         purchases.forEach(p => {
             const sup = (getData('suppliers') || []).find(s => String(s.id) === String(p.supplierId)) || { name: 'Sconosciuto' };
-            const status = p.status || 'Da Pagare';
+            const summary = summarizePurchase(p);
+            const status = summary ? summary.status : (p.status || 'Da Pagare');
             const isPaid = (status === 'Pagata' || status === 'Pagato');
             const total = parseFloat(p.totaleDocumento ?? p.total ?? 0) || 0;
 
@@ -308,7 +338,7 @@
 
             const statusBadge = isPaid
                 ? `<span class="badge bg-success">Pagata</span>`
-                : `<span class="badge bg-warning text-dark">Da Pagare</span>`;
+                : (status === 'Parzialmente pagata' ? `<span class="badge bg-info text-dark">Parzialmente pagata</span>` : `<span class="badge bg-warning text-dark">Da Pagare</span>`);
 
             const rowClass = '';
 
@@ -328,9 +358,7 @@
                     <td class="text-end"><button class="btn btn-sm btn-outline-primary btn-edit-purchase" data-id="${p.id}" data-bs-toggle="tooltip" title="${ttEdit}" aria-label="${ttEdit}">
                             <i class="fas fa-eye"></i>
                         </button>
-                        <button class="btn btn-sm btn-outline-success btn-toggle-purchase-status" data-id="${p.id}" data-bs-toggle="tooltip" title="${ttToggle}" aria-label="${ttToggle}">
-                            <i class="fas fa-check"></i>
-                        </button>
+                        ${summary ? '' : `<button class="btn btn-sm btn-outline-success btn-toggle-purchase-status" data-id="${p.id}" data-bs-toggle="tooltip" title="${ttToggle}" aria-label="${ttToggle}"><i class="fas fa-check"></i></button>`}
                         <button class="btn btn-sm btn-outline-danger btn-delete-purchase" data-id="${p.id}" data-bs-toggle="tooltip" title="${ttDelete}" aria-label="${ttDelete}">
                             <i class="fas fa-trash"></i>
                         </button>
@@ -351,6 +379,72 @@
         window.__purchasesModuleInitialized = true;
 
         window.tempPurchaseLines = window.tempPurchaseLines || [];
+        window.tempPurchaseInstallments = [];
+        let installmentCounter = 0;
+        const plan = window.ForfettarioPurchasePlan;
+
+        function planEnabled() {
+            return isForfettarioPurchases() && $('#purchase-installments-enabled').is(':checked');
+        }
+        function renderPurchaseInstallments() {
+            const isForf = isForfettarioPurchases();
+            $('#purchase-forfettario-plan').toggleClass('d-none', !isForf);
+            $('#purchase-installments-body').toggleClass('d-none', !planEnabled());
+            if (!isForf || !plan) return;
+            const rows = window.tempPurchaseInstallments || [];
+            const $tb = $('#purchase-installments-tbody').empty();
+            rows.forEach(function (rt, i) {
+                const esc = _esc;
+                $tb.append('<tr data-i="' + i + '">' +
+                    '<td><input aria-label="Scadenza rata ' + (i + 1) + '" class="form-control form-control-sm purchase-rate-date" type="date" value="' + esc(rt.dueDate) + '"></td>' +
+                    '<td><input aria-label="Importo rata ' + (i + 1) + '" class="form-control form-control-sm purchase-rate-amount" type="number" step="0.01" min="0.01" value="' + esc(rt.amount) + '"></td>' +
+                    '<td class="text-center"><input aria-label="Rata ' + (i + 1) + ' pagata" type="checkbox" class="form-check-input purchase-rate-paid"' + (rt.paid ? ' checked' : '') + '></td>' +
+                    '<td><input aria-label="Data pagamento rata ' + (i + 1) + '" class="form-control form-control-sm purchase-rate-paid-date" type="date" value="' + esc(rt.paidDate || '') + '"></td>' +
+                    '<td><button class="btn btn-sm btn-outline-danger purchase-rate-delete" type="button" title="Elimina rata">×</button></td></tr>');
+            });
+            updatePurchasePlanSummary();
+        }
+        function updatePurchasePlanSummary() {
+            if (!plan || !planEnabled()) return;
+            const t = computePurchaseTotals();
+            const summary = plan.summarize(window.tempPurchaseInstallments, Number(t.totale.toFixed(2)));
+            const diff = Number.isFinite(summary.discrepancy) ? summary.discrepancy.toFixed(2) : '—';
+            $('#purchase-installments-summary').text('Rate: € ' + summary.planned.toFixed(2) +
+                ' · Pagate: € ' + summary.paid.toFixed(2) + ' · Residuo: € ' + summary.open.toFixed(2) +
+                ' · Differenza rispetto al documento: € ' + diff + '. (Tolleranza massima: € 0,01, da confermare)');
+        }
+        function readPurchasePlanRows() {
+            $('#purchase-installments-tbody tr').each(function (i) {
+                const r = (window.tempPurchaseInstallments || [])[i];
+                if (!r) return;
+                r.dueDate = String($(this).find('.purchase-rate-date').val() || '');
+                r.amount = String($(this).find('.purchase-rate-amount').val() || '');
+                r.paid = $(this).find('.purchase-rate-paid').is(':checked');
+                r.paidDate = String($(this).find('.purchase-rate-paid-date').val() || '');
+            });
+            updatePurchasePlanSummary();
+        }
+        $('#purchase-installments-enabled').off('change.purchaseRates').on('change.purchaseRates', function () {
+            if (planEnabled() && !window.tempPurchaseInstallments.length) {
+                installmentCounter += 1;
+                const t = computePurchaseTotals();
+                window.tempPurchaseInstallments.push({id:'rata-' + installmentCounter,dueDate:$('#purchase-dataScadenza').val() || '',amount:Number(t.totale.toFixed(2)),paid:false,paidDate:''});
+            }
+            renderPurchaseInstallments();
+        });
+        $('#purchase-installment-add').off('click.purchaseRates').on('click.purchaseRates', function () {
+            readPurchasePlanRows();
+            installmentCounter += 1;
+            window.tempPurchaseInstallments.push({id:'rata-' + installmentCounter,dueDate:'',amount:'',paid:false,paidDate:''});
+            renderPurchaseInstallments();
+        });
+        $('#purchase-installments-tbody').off('.purchaseRates')
+            .on('input.purchaseRates change.purchaseRates', 'input', readPurchasePlanRows)
+            .on('click.purchaseRates', '.purchase-rate-delete', function () {
+                readPurchasePlanRows();
+                window.tempPurchaseInstallments.splice(Number($(this).closest('tr').attr('data-i')),1);
+                renderPurchaseInstallments();
+            });
 
         // Init tooltips for static buttons inside the purchases form
         const purchaseFormEl = document.getElementById('purchaseForm');
@@ -391,6 +485,7 @@
             $('#purchase-imponibile').text('€ ' + t.imponibile.toFixed(2));
             $('#purchase-iva').text('€ ' + t.ivaTot.toFixed(2));
             $('#purchase-totale').text('€ ' + t.totale.toFixed(2));
+            updatePurchasePlanSummary();
             return t;
         }
 
@@ -445,6 +540,9 @@
             $('#purchaseForm')[0].reset();
             $('#purchase-id').val('Nuovo');
             window.tempPurchaseLines = [];
+            window.tempPurchaseInstallments = [];
+            $('#purchase-installments-enabled').prop('checked', false);
+            renderPurchaseInstallments();
 
             if (typeof populateDropdowns === 'function') populateDropdowns();
 
@@ -469,6 +567,15 @@
                 $('#purchase-dataScadenza').val(purchaseObj.dataScadenza || '');
                 $('#purchase-status').val(purchaseObj.status || 'Da Pagare');
                 $('#purchase-notes').val(purchaseObj.notes || '');
+                if (isForfettarioPurchases() && Array.isArray(purchaseObj.installments) && purchaseObj.installments.length) {
+                    window.tempPurchaseInstallments = plan.normalize(purchaseObj.installments);
+                    installmentCounter = window.tempPurchaseInstallments.reduce(function (max, rt) {
+                        const m = /(?:^|-)rata-(\d+)$/.exec(String(rt.id || ''));
+                        return Math.max(max, m ? Number(m[1]) : 0);
+                    }, window.tempPurchaseInstallments.length);
+                    $('#purchase-installments-enabled').prop('checked', true);
+                    renderPurchaseInstallments();
+                }
 
                 window.tempPurchaseLines = Array.isArray(purchaseObj.lines) ? purchaseObj.lines.map(function (l) { return (window.DomainNormalizers && typeof window.DomainNormalizers.normalizePurchaseInfo === 'function') ? window.DomainNormalizers.normalizePurchaseInfo({ lines: [l] }).lines[0] : l; }) : [];
                 renderLocalPurchaseLines();
@@ -549,6 +656,24 @@
                 }
 
                 const totals = updatePurchaseTotalsDisplay();
+                const forf = isForfettarioPurchases();
+                if (forf) {
+                    const supplier = (getData('suppliers') || []).find(s => String(s.id) === String(supplierId));
+                    const country = String((supplier && (supplier.nazione || supplier.country || supplier.nation)) || 'IT').toUpperCase().trim();
+                    if (!['IT', 'ITALIA', 'ITALY'].includes(country)) {
+                        alert('Nel regime Forfettario questo modulo è limitato agli acquisti da fornitori italiani.');
+                        return;
+                    }
+                }
+                let rateValidation = null;
+                if (forf && planEnabled()) {
+                    readPurchasePlanRows();
+                    rateValidation = plan.validate(window.tempPurchaseInstallments, Number(totals.totale.toFixed(2)));
+                    if (!rateValidation.ok) { alert(rateValidation.errors.join('\n')); return; }
+                    if (Math.abs(rateValidation.summary.discrepancy) >= 0.005 &&
+                        !confirm('Le rate differiscono dal totale fattura di € ' + rateValidation.summary.discrepancy.toFixed(2)
+                            + '. Vuoi conservare entrambi i valori come da documenti, senza alterare la fattura?')) return;
+                }
                 const rawData = {
                     supplierId: String(supplierId),
                     number: $('#purchase-number').val(),
@@ -556,16 +681,36 @@
                     dataRiferimento: $('#purchase-dataRiferimento').val(),
                     giorniTermini: parseInt($('#purchase-giorniTermini').val(), 10) || 0,
                     dataScadenza: $('#purchase-dataScadenza').val(),
-                    status: $('#purchase-status').val(),
+                    status: rateValidation ? rateValidation.summary.status : $('#purchase-status').val(),
                     notes: $('#purchase-notes').val() || '',
                     lines: window.tempPurchaseLines || [],
                     imponibile: totals.imponibile,
                     ivaTotale: totals.ivaTot,
-                    totaleDocumento: totals.totale
+                    totaleDocumento: forf ? Number(totals.totale.toFixed(2)) : totals.totale
                 };
+                if (forf) {
+                    if (rateValidation) {
+                        rawData.installments = plan.normalize(window.tempPurchaseInstallments);
+                        rawData.dataScadenza = rateValidation.summary.nextDue || rawData.dataScadenza;
+                        rawData.installmentDifference = rateValidation.summary.discrepancy;
+                    } else if (CURRENT_EDITING_PURCHASE_ID) {
+                        // Il piano esistente non si cancella per errore: togliere la spunta richiede conferma.
+                        const previous = (getData('purchases') || []).find(p => String(p.id) === String(CURRENT_EDITING_PURCHASE_ID));
+                        if (previous && Array.isArray(previous.installments) && previous.installments.length &&
+                            !confirm('Rimuovere il piano rateale esistente e tornare al pagamento unico?')) return;
+                        rawData.installments = [];
+                    }
+                }
                 const data = (window.DomainNormalizers && typeof window.DomainNormalizers.normalizePurchaseInfo === 'function')
                     ? window.DomainNormalizers.normalizePurchaseInfo(rawData)
                     : rawData;
+
+                // Il normalizzatore legacy dell'Ordinario non prevede 'Parzialmente pagata':
+                // recupera solo per RF19 lo stato derivato dalla singola rata.
+                if (forf && rateValidation) {
+                    data.status = rateValidation.summary.status;
+                    data.stato = rateValidation.summary.status;
+                }
 
                 const id = CURRENT_EDITING_PURCHASE_ID
                     ? String(CURRENT_EDITING_PURCHASE_ID)
@@ -606,7 +751,9 @@
 
 
                 await saveDataToCloud('purchases', data, id);
-                if (window.UiRefresh && typeof window.UiRefresh.refreshPurchasesAndAnalysis === 'function') window.UiRefresh.refreshPurchasesAndAnalysis();
+                if (forf && window.UiRefresh && typeof window.UiRefresh.refreshPurchasesAnalysisAndScadenziario === 'function') {
+                    window.UiRefresh.refreshPurchasesAnalysisAndScadenziario();
+                } else if (window.UiRefresh && typeof window.UiRefresh.refreshPurchasesAndAnalysis === 'function') window.UiRefresh.refreshPurchasesAndAnalysis();
 
                 alert("Acquisto salvato!");
                 $('.sidebar .nav-link[data-target="elenco-acquisti"]').click();
@@ -695,6 +842,10 @@
                 const id = $(this).attr('data-id');
                 const p = (getData('purchases') || []).find(x => String(x.id) === String(id));
                 if (!p) return;
+                if (isForfettarioPurchases() && Array.isArray(p.installments) && p.installments.length) {
+                    alert('Questa fattura ha un piano rateale: aggiorna le singole rate dal dettaglio o dallo Scadenziario.');
+                    return;
+                }
 
                 const newStatus = (p.status === 'Pagata') ? 'Da Pagare' : 'Pagata';
                 const updated = (window.DomainNormalizers && typeof window.DomainNormalizers.normalizePurchaseInfo === 'function') ? window.DomainNormalizers.normalizePurchaseInfo({ ...p, status: newStatus }) : { ...p, status: newStatus };

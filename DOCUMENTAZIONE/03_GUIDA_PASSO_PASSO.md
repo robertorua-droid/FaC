@@ -99,16 +99,17 @@ Capire il modello operativo del gestionale.
 1. Crea un cliente.
 2. Crea una **Commessa** associata al cliente.
 3. Crea 2 **Progetti** dentro la stessa commessa.
-4. Per ogni progetto imposta:
+4. Verifica che il **Cliente finale** sia stato proposto automaticamente dal **Fatturo a** della Commessa: se necessario scegline uno diverso.
+5. Per ogni progetto imposta:
    - codice progetto
    - cliente finale
    - servizio predefinito
    - tariffa
-5. Inserisci 3–4 worklog nel **Timesheet**.
-6. Marca alcuni worklog come non fatturabili.
-7. Crea una nuova fattura.
-8. Usa **Importa ore dal timesheet**.
-9. Salva la fattura.
+6. Inserisci 3–4 worklog nel **Timesheet**.
+7. Marca alcuni worklog come non fatturabili.
+8. Crea una nuova fattura.
+9. Usa **Importa ore dal timesheet**.
+10. Salva la fattura.
 
 ### Cosa osservare
 - coerenza tra commessa, progetto e worklog
@@ -185,3 +186,28 @@ Quando vuoi verificare che il refactoring non abbia rotto i flussi, prova sempre
 10. scadenziario
 
 Se tutti questi casi funzionano, il progetto è in uno stato molto solido anche a livello funzionale.
+
+
+### Esercitazione Registro F24 2026
+In Fiscalità → Registro F24 registrare prima il modello estivo (1790 229 €, PXX acconto 1.513,52 €, PXX saldo 2025 516 €), poi novembre (1791 229 €, PXX acconto 1.513,52 €). Dopo aver selezionato *Pagato* per entrambi, controllare l'anteprima di riconciliazione: 2026 imposta 458 €, INPS 3.027,04 € e saldo INPS 2025 516 €. Nessun dato va sommato una seconda volta. Consultare [14_REGISTRO_F24_GUIDATO.md](./14_REGISTRO_F24_GUIDATO.md).
+
+
+## Step 12 — Acquisto Forfettario da XML con sei rate
+
+1. Salva un backup JSON; apri **Fornitori** e **Nuovo Acquisto** in regime RF19.
+2. Importa una sola fattura XML italiana e scegli *Applica al modulo*; controlla numero, fornitore e totale.
+3. Attiva *Pagamento rateale* e crea tutte le scadenze; per esempio AICA 777/AS: 50 € già pagati + 5 × 48 €.
+4. Conferma la differenza di un centesimo dal totale XML di 289,99 € solo se il piano contrattuale è effettivamente da 290,00 €.
+5. Salva una sola fattura; in Scadenziario verifica cinque rate aperte e marca le rate individualmente quando pagate.
+6. Controlla che l'Ordinario e le schermate Fiscalità/Registro F24 siano rimasti invariati.
+
+### Step 13 — Individuare il modello F24 da compilare
+
+Nel **Registro F24** riconosci subito il **Modello estivo (1ª rata e saldi)** e il **Modello novembre (2ª rata)**; il pulsante selezionato ha sfondo evidenziato. Sono solo scorciatoie di precompilazione: copia sempre anno, codice, scadenza e importi dal documento ricevuto.
+
+### V.13.20_step 14 — Controllare i documenti con prefissi diversi
+
+1. Apri **Documenti Emessi → Elenco Documenti** (sia in Ordinario sia in Forfettario).
+2. Verifica che le colonne siano **Data** e poi **Numero** e che i documenti più recenti compaiano per primi, anche quando il numero ha un prefisso diverso.
+3. Se più documenti hanno la stessa data, FAC li ordina per numero decrescente; quelli senza una data valida vanno in fondo.
+4. Puoi continuare a usare i filtri di anno, cliente, stato e la ricerca come prima. L'ordinamento non cambia la numerazione salvata.

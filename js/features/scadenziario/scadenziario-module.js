@@ -38,10 +38,48 @@
       } catch (e2) {}
     });
 
+    $('#scadenziario-table-body').on('click', '.btn-scad-toggle-installment', async function () {
+      const forf = window.TaxRegimePolicy && window.TaxRegimePolicy.isForfettario(getData('companyInfo') || {});
+      if (!forf || !window.ForfettarioPurchasePlan) return;
+      const id = String($(this).attr('data-id') || '');
+      const rateId = String($(this).attr('data-rate-id') || '');
+      const original = (getData('purchases') || []).find(p => String(p.id) === id);
+      if (!original || !Array.isArray(original.installments)) return;
+      const plan = window.ForfettarioPurchasePlan;
+      const installments = plan.normalize(original.installments);
+      const rate = installments.find(r => r.id === rateId);
+      if (!rate) return;
+      const newPaid = !rate.paid;
+      let paidDate = '';
+      if (newPaid) {
+        const suggested = new Date().toISOString().slice(0, 10);
+        const entered = prompt('Data di pagamento della rata (AAAA-MM-GG); puoi lasciare vuoto se non nota:', suggested);
+        if (entered === null) return;
+        paidDate = String(entered).trim();
+        if (paidDate && !/^\d{4}-\d{2}-\d{2}$/.test(paidDate)) { alert('Data non valida: usa AAAA-MM-GG.'); return; }
+      } else if (!confirm('Rimettere questa singola rata nello stato Da pagare?')) return;
+      rate.paid = newPaid;
+      rate.paidDate = newPaid ? paidDate : '';
+      const summary = plan.summarize(installments, original.totaleDocumento != null ? original.totaleDocumento : original.total);
+      await saveDataToCloud('purchases', { ...original, installments: installments, status:summary.status,
+        dataScadenza: summary.nextDue || original.dataScadenza }, id);
+      if (window.UiRefresh && typeof window.UiRefresh.refreshPurchasesAnalysisAndScadenziario === 'function') {
+        window.UiRefresh.refreshPurchasesAnalysisAndScadenziario();
+      } else {
+        if (typeof renderScadenziarioPage === 'function') renderScadenziarioPage();
+        if (typeof renderPurchasesTable === 'function') renderPurchasesTable();
+      }
+    });
+
     $('#scadenziario-table-body').on('click', '.btn-scad-toggle-purchase-status', async function () {
       const id = $(this).attr('data-id');
       const p = getData('purchases').find((x) => String(x.id) === String(id));
       if (!p) return;
+      if (window.TaxRegimePolicy && window.TaxRegimePolicy.isForfettario(getData('companyInfo') || {})
+          && Array.isArray(p.installments) && p.installments.length) {
+        alert('Per questa fattura modifica le singole rate.');
+        return;
+      }
       const newStatus = p.status === 'Pagata' ? 'Da Pagare' : 'Pagata';
 
       await saveDataToCloud('purchases', { ...p, status: newStatus }, String(id));

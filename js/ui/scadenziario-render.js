@@ -10,7 +10,8 @@ function renderScadenziarioPage() {
     // Defaults range: oggi -> +60 gg
     const today = new Date();
     const isoToday = today.toISOString().slice(0, 10);
-    const plus60 = new Date(today.getTime() + 60 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const isForfettarioInstallments = !!(window.TaxRegimePolicy && window.TaxRegimePolicy.isForfettario(company));
+    const plus60 = new Date(today.getTime() + (isForfettarioInstallments ? 365 : 60) * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
     const fromEl = $('#scad-from');
     const toEl = $('#scad-to');
@@ -82,6 +83,23 @@ function renderScadenziarioPage() {
     if (showPagamenti) {
         purchases.forEach(p => {
             if (!p) return;
+            // RF19: una riga di scadenziario per ogni rata, non una seconda riga per la fattura.
+            if (isForfettarioInstallments && window.ForfettarioPurchasePlan && Array.isArray(p.installments) && p.installments.length) {
+                const sup = suppliers.find(s => String(s.id) === String(p.supplierId));
+                const soggetto = sup ? sup.name : 'Fornitore';
+                p.installments.forEach((rt, index) => {
+                    const due = rt.dueDate || '';
+                    if (!inRange(due) || (!showChiuse && rt.paid === true)) return;
+                    items.push({
+                        date: due, kind: 'Pagamento', soggetto,
+                        doc: `Acq. #${p.number || p.id} · Rata ${index + 1}/${p.installments.length}`,
+                        amount: safeFloat(rt.amount), status: rt.paid === true ? 'Pagata' : 'Da Pagare',
+                        entity: 'purchase-installment', id: p.id, installmentId: rt.id,
+                        overdue: rt.paid !== true && new Date(due) < new Date(new Date().toISOString().slice(0, 10))
+                    });
+                });
+                return;
+            }
             const isPaid = p.status === 'Pagata';
             if (!showChiuse && isPaid) return;
             const due = p.dataScadenza || '';
@@ -264,6 +282,9 @@ function renderScadenziarioPage() {
         if (it.entity === 'invoice' && it.status !== 'Pagata') {
             const tt = 'Segna incasso come Pagato';
             actions = `<button class="btn btn-sm btn-success btn-scad-mark-invoice-paid" data-id="${it.id}" data-bs-toggle="tooltip" title="${tt}" aria-label="${tt}"><i class="fas fa-check"></i></button>`;
+        } else if (it.entity === 'purchase-installment') {
+            const tt = (it.status === 'Pagata') ? 'Annulla pagamento della rata' : 'Segna rata come pagata';
+            actions = `<button class="btn btn-sm btn-outline-success btn-scad-toggle-installment" data-id="${escapeHtml(it.id)}" data-rate-id="${escapeHtml(it.installmentId)}" title="${tt}" aria-label="${tt}"><i class="fas fa-check"></i></button>`;
         } else if (it.entity === 'purchase') {
             const tt = (it.status === 'Pagata') ? 'Segna pagamento come Da Pagare' : 'Segna pagamento come Pagata';
             actions = `<button class="btn btn-sm btn-outline-success btn-scad-toggle-purchase-status" data-id="${it.id}" data-bs-toggle="tooltip" title="${tt}" aria-label="${tt}"><i class="fas fa-check"></i></button>`;

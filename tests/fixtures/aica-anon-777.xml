@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<FatturaElettronica>
+  <FatturaElettronicaBody>
+    <DatiGenerali><DatiGeneraliDocumento>
+      <TipoDocumento>TD01</TipoDocumento>
+      <Numero>777/AS</Numero>
+      <Data>2026-12-09</Data>
+      <ImportoTotaleDocumento>289.99</ImportoTotaleDocumento>
+    </DatiGeneraliDocumento></DatiGenerali>
+    <DatiBeniServizi>
+      <DettaglioLinee><Descrizione>Formatori sull'Intelligenza Artificiale</Descrizione><PrezzoTotale>237.70</PrezzoTotale></DettaglioLinee>
+      <DatiRiepilogo><ImponibileImporto>237.70</ImponibileImporto><Imposta>52.29</Imposta></DatiRiepilogo>
+    </DatiBeniServizi>
+  </FatturaElettronicaBody>
+</FatturaElettronica>

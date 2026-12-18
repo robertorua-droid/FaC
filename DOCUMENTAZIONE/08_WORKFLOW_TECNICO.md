@@ -181,3 +181,84 @@ Ricorda di configurare:
 - Authentication provider (es. Email/Password)
 - Firestore rules (accesso per `uid`)
 
+
+
+## V.13.20_step 07 — Lunghezza RiferimentoNormativo FatturaPA RF19
+
+- Per `invoice.date >= '2027-01-01'` e solo se è Forfettario, `resolveRiferimentoNormativoForfettario()` restituisce la dicitura abbreviata di **65 caratteri** (massimo FatturaPA **100**). La soglia sulla data resta quella introdotta allo step 06.
+- Nessun nuovo ramo nella UI o nei servizi e nessuna modifica alla generazione XML Ordinario; restano inalterate le causali, i totali e l'ordine dei tag.
+- `tests/invoice-xml-mapper.spec.js` controlla il contenuto esatto e la lunghezza di `RiferimentoNormativo` nel documento RF19 2027 e il limite sul riferimento storico 2026.
+
+## V.13.20_step 06 — XML Forfettario RF19, decorrenza riferimenti 2027
+
+- Ambito **solo Forfettario RF19**: `js/features/invoices/invoice-xml-mapper.js` seleziona il `RiferimentoNormativo` secondo `invoice.date` in formato ISO (`YYYY-MM-DD`).
+- Fino al 31/12/2026 rimane la stringa storica L. 190/2014. Dal 01/01/2027 è usato il riferimento all'art. 234, c. 1, lett. a), D.Lgs. 117/2026, regime artt. 232–243. La funzione `buildGeneralCausaliXml` è presente nella base ma non richiamata: lo step 06 non la attiva né aggiunge tag `Causale`.
+- Nessuna modifica a logica Ordinario, `TaxRegimePolicy`, XML schema, importi, IVA, scorporo rivalsa, Cassa Previdenziale, Firestore o file di fatture salvate. Non è stato introdotto RF21.
+- Test: `tests/invoice-xml-mapper.spec.js` con fatture 2026/2027, nota di credito 2027, controllo di non-regressione Ordinario e ordine `DatiRiepilogo`.
+- Specifiche FatturaPA versione 1.10: utilizzabili dall'11/01/2027; l'intervento riguarda il richiamo normativo e non equivale a certificazione SdI/XSD.
+- Fonti normative: D.Lgs. 19/06/2026 n. 117 (artt. 232–243, art. 234); D.Lgs. 19/01/2026 n. 10; specifiche FatturaPA 1.10 (20/11/2026).
+
+
+### Step 08 — Campi fiscali annuali e Help F24
+
+- File: `js/ui/tax-render.js` gestisce visualizzazione, parsing prima del salvataggio, mantenimento di `null`/`0`/importo, copia assistita e nuova apertura modale.
+- File: `js/features/tax/forfettario-calc.js` espone `parseManualFiscalAmount` (puro) e distingue un valore annuale `null` da un valore annuale `0`, senza ripiegare su valori legacy quando l'anno contiene un campo esplicitamente vuoto. Le formule fiscali restano invariate.
+- HTML: `index.html` ospita la modale statica `#fiscalF24GuideModal` con scorrimento. Il pulsante `#lm-f24-step-guide-btn` viene inserito dinamicamente da `renderLMPage()`, utilizza Bootstrap 5 `data-bs-toggle="modal"` e non cambia la navigazione.
+- Documentazione: `DOCUMENTAZIONE/13_GUIDA_F24_PASSO_PASSO.md`, indice, guida F24 e contenuto in-app in `docs-content.js`.
+- Dati: solo la mappa opzionale `companyInfo.taxAdjustmentsByYear` su Firestore già esistente (nessuna migrazione/nuova collezione). Campo cancellato = `null`, zero esplicito = `0`; valori non validi bloccati prima della persistenza.
+- Test: `tests/forfettario-calc.spec.js` copre le tre semantiche e la compatibilità con gli anni preesistenti.
+- Perimetro escluso: Ordinario, fatture, XML, Timesheet e tutte le altre logiche fiscali.
+
+
+## V.13.20_step 09 — Dashboard Cliente finale (read-only)
+
+- `js/features/dashboard/dashboard-metrics.js`: helper puro con `compute`, `finalCustomerKey`, `options` e `minutesFinal`, testabile tramite Node (`tests/dashboard-metrics.node.test.cjs`).
+- Associazione **solo** `worklog.projectId` → `projects[].endCustomerId` → `customers[].id`. Non usare `commesse[].billToCustomerId` per attribuire il cliente finale.
+- Categoria `__unassigned__`: progetto o cliente finale mancante/non trovato; visibile nel filtro e nel riepilogo, senza correzioni automatiche.
+- KPI commessa: `worklog.minutes`; KPI cliente finale: `minutesFinal` o fallback `minutes`, preservando uno zero esplicito.
+- Ore ancora da fatturare: `billable !== false && !invoiceId`; ore già fatturate: `!!invoiceId`. Sono indicatori di collegamento worklog, non di fatture pagate.
+- Filtri UI `#dash-mode`, `#dash-year`, `#dash-month`, `#dash-end-customer`: gestiti da `dashboard-module.js`; `dashboard-render.js` ricostruisce selezioni, KPI e tabelle senza scritture remote.
+- Non cambia la semantica dei worklog e non tocca salvataggi, fatture, Fiscalità, mapper XML, OAuth o modello Firestore.
+
+
+## V.13.20_step 10 — Default Cliente finale sui Progetti (sola UI)
+
+- File: `js/features/commesse/projects-module.js`. Il valore proposto è calcolato a partire dalla commessa corrente (`billToCustomerId`) e da un cliente esistente in `customers`.
+- `openModalForNew`: reset e proposta del cliente della commessa preselezionata. `openModalForEdit`: nessuna modifica automatica del campo; memorizza solo il precedente “Fatturo a” per un eventuale cambio commessa.
+- Handler `change` di `#project-commessa`: aggiorna `#project-endCustomer` se vuoto o uguale al precedente “Fatturo a”; conserva la scelta manuale differente. Non invoca `saveDataToCloud`: persistono solo i dati confermati dall'utente con il pulsante Salva.
+- Non cambiano `projects.endCustomerId` (schema), i worklog, le fatture, la Dashboard, le regole fiscali o la struttura Firestore. Nessuna migrazione dei progetti storici.
+- Regressione automatizzata: `node tests/projects-client-final-default.node.test.cjs`.
+
+
+### V.13.20_step 11 — F24 guidato
+- `js/features/tax/f24-register.js`: helper puro (validazione, totali per codice/anno, sostituzione di slot fiscali gestiti, differenze per riconciliazione).
+- `js/ui/f24-register-render.js`: form, elenco, editor, pagamento dichiarato, anteprima collegamento e persistenza in `companyInfo.f24Register`.
+- `js/ui/tax-render.js`: protegge da modifiche manuali i campi gestiti quando `linked=true`; il calcolatore `forfettario-calc.js` resta invariato.
+- `companyInfo.f24Register = { linked:boolean, records:[], managedSlots:[] }`. Per i dati preesistenti non è prevista migrazione automatica.
+- UI esposta solo a regime Forfettario; nessun cambiamento a moduli Acquisti, Fatture, XML, Timesheet, Ordinario o schema Firestore. Test `node tests/f24-register.node.test.cjs`.
+
+
+### V.13.20_step 12 — Acquisti RF19 con rate (isolation by regime)
+
+- `TaxRegimePolicy`: abilita Fornitori/Acquisti per entrambi i regimi, mantiene `canUseVatRegisters` esclusivamente per l'Ordinario.
+- `js/features/purchases/forfettario-payment-plan.js`: helper puro con validazione rate, differenza in centesimi, stato derivato e prossima scadenza. Usato soltanto se `TaxRegimePolicy.isForfettario`.
+- `purchases[].installments`: opzionale, array `{id,dueDate,amount,paid,paidDate}`. Non aggiungere nuovi campi obbligatori o nuove collezioni Firebase.
+- `purchases-module.js`: nel solo RF19 aggiunge la UI rate, validazione prima di `saveDataToCloud`, protezione dello stato aggregato e del piano contro la cancellazione involontaria.
+- `scadenziario-render.js` e `scadenziario-module.js`: nel solo RF19 espongono e aggiornano le singole rate; Ordinario mantiene la riga unica e il toggle pagamento già presente.
+- `purchase-xml-import-module.js`: nel solo RF19 consente documento singolo italiano TD01/TD04, esclude nature reverse N6 e richiede *Applica al modulo*, poi salvataggio con controllo duplicati già esistente. Per l'Ordinario rimane il percorso attuale.
+- Non cambiare `ordinario-calc.js`, `forfettario-calc.js`, `tax-render.js`, registri IVA, F24, mapper XML delle fatture emesse, Timesheet e Firestore.
+- Test automatici `tests/forfettario-purchases-installments.node.test.cjs` e regressione suite precedenti; test browser locale (senza Firebase reale), verificando switch di regime.
+
+### V.13.20_step 13 — Solo leggibilità Registro F24
+
+- `js/ui/f24-register-render.js`: sola struttura HTML dei pulsanti preset, sottotitoli, classi `is-selected` e `aria-pressed` sincronizzate con il preset scelto e con la modifica di un record. Gli eventi di salvataggio, riconciliazione e il motore F24 restano invariati.
+- `css/style.css`: stile localizzato su `#f24-register-page`, con contrasti chiaro/scuro e comportamento responsive; nessuna regola CSS globale per altri moduli.
+- `index.html`: intestazioni versione e query cache-busting. `docs-content.js` rigenerato dai documenti Markdown. Nessuna migrazione e nessuna modifica alle raccolte Firebase.
+
+### V.13.20_step 14 — Ordinamento Elenco Documenti (due regimi)
+
+- Renderer condiviso `js/ui/ui-render.js`, `renderInvoicesTable()`: `compareInvoicesForList()` confronta date ISO AAAA-MM-GG validate e poi numero con opzione `numeric: true`; date non valide o assenti in coda.
+- Si ordina `(getData('invoices') || []).slice()`, **mai** l'array originale. Filtri di anno, cliente, stato e ricerca e pulsanti con `data-id` restano invariati.
+- `index.html`: si scambiano solo intestazioni Data/Numero; lo stesso scambio avviene nelle celle, senza cambiare la posizione della colonna Stato usata dal CSS.
+- Nessuna modifica a persistenza, normalizzatori, calcoli fiscali, Ordinario/Forfettario, documenti, PDF/XML, servizi Firebase.
+- Regression: `node tests/invoices-list-date-sort.node.test.cjs` e suite Node pregresse.
